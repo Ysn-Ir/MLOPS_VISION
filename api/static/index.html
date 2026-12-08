@@ -6,275 +6,1076 @@
   <title>GestureOps Studio</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #111827;
-      --border: #1f2937;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
+      --bg: #050811;
+      --surface: rgba(15, 23, 42, 0.72);
+      --surface-solid: #0f172a;
+      --surface-elevated: rgba(30, 41, 59, 0.55);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-bright: rgba(56, 189, 248, 0.35);
+      --text: #f8fafc;
+      --muted: #94a3b8;
       --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
+      --accent-2: #818cf8;
+      --emerald: #10b981;
       --amber: #f59e0b;
+      --rose: #f43f5e;
+      --radius: 16px;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; gap: 12px; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.4rem; }
-    .badge { padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--accent); font-size: 0.85rem; }
-    .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; max-width: 1360px; margin: 0 auto; }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    .card h2 { margin: 0 0 12px 0; font-size: 1.05rem; color: var(--accent); }
-    .video-wrap { background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
-    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: none; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
-    input, select, button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem; }
-    button { cursor: pointer; font-weight: 600; transition: opacity 0.15s; }
-    button:hover { opacity: 0.9; }
-    .btn-primary { background: #0284c7; border-color: #0284c7; }
-    .btn-green { background: #16a34a; border-color: #16a34a; }
-    .btn-red { background: #dc2626; border-color: #dc2626; }
-    .btn-amber { background: #d97706; border-color: #d97706; }
-    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
-    .stat { background: #0f172a; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
-    .stat .label { font-size: 0.75rem; color: var(--muted); }
-    .stat .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .chip { font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; background: #0f172a; border: 1px solid var(--border); }
-    .chip.missing { border-color: var(--amber); color: var(--amber); }
-    pre { background: #0f172a; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; color: #cbd5e1; max-height: 180px; }
-    .msg { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient animated aurora backdrop */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.24;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 520px; height: 520px; background: #0ea5e9; top: -140px; left: -120px; }
+    .orb-2 { width: 460px; height: 460px; background: #6366f1; bottom: -160px; right: -100px; animation-delay: -6s; }
+    .orb-3 { width: 340px; height: 340px; background: #10b981; top: 45%; left: 45%; opacity: 0.12; animation-delay: -11s; }
+
+    @keyframes floatOrb {
+      0%   { transform: translate(0, 0) scale(1); }
+      50%  { transform: translate(40px, -25px) scale(1.08); }
+      100% { transform: translate(-25px, 35px) scale(0.95); }
+    }
+
+    .container {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    /* Top Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 20px;
+      margin-bottom: 22px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      animation: slideDown 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #030712;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #fff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.accent {
+      border-color: var(--border-bright);
+      color: #bae6fd;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      animation: pulseGlow 2s infinite;
+    }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .dot.rose { background: var(--rose); box-shadow: 0 0 10px var(--rose); }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    /* Main Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .card:hover {
+      border-color: rgba(148, 163, 184, 0.26);
+    }
+    .card-delay-1 { animation-delay: 0.05s; }
+    .card-delay-2 { animation-delay: 0.10s; }
+    .card-delay-3 { animation-delay: 0.15s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #e2e8f0;
+    }
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Camera Stage */
+    .video-stage {
+      position: relative;
+      background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-stage.is-live {
+      border-color: rgba(56, 189, 248, 0.4);
+      box-shadow: 0 0 36px rgba(14, 165, 233, 0.14);
+    }
+    .video-stage.is-recording {
+      border-color: rgba(244, 63, 94, 0.65);
+      box-shadow: 0 0 36px rgba(244, 63, 94, 0.22);
+    }
+    .video-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      animation: fadeIn 0.35s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    /* Viewfinder corners */
+    .vf-corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      pointer-events: none;
+      transition: border-color 0.25s ease;
+    }
+    .vf-tl { top: 12px; left: 12px; border-right: none; border-bottom: none; border-top-left-radius: 6px; }
+    .vf-tr { top: 12px; right: 12px; border-left: none; border-bottom: none; border-top-right-radius: 6px; }
+    .vf-bl { bottom: 12px; left: 12px; border-right: none; border-top: none; border-bottom-left-radius: 6px; }
+    .vf-br { bottom: 12px; right: 12px; border-left: none; border-top: none; border-bottom-right-radius: 6px; }
+
+    .rec-overlay {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .rec-overlay.active { display: inline-flex; }
+
+    .placeholder-box {
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+    }
+    .radar-ring {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .radar-ring::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      animation: ripple 2.4s ease-out infinite;
+    }
+    @keyframes ripple {
+      0%   { transform: scale(0.9); opacity: 0.9; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    /* Controls */
+    .controls-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 14px;
+    }
+    input, select {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.75);
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+    }
+
+    button {
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0) scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, #10b981);
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+    }
+    .btn-rose {
+      background: linear-gradient(135deg, #e11d48, #f43f5e);
+      box-shadow: 0 4px 16px rgba(244, 63, 94, 0.3);
+    }
+    .btn-amber {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      color: #030712;
+    }
+    .btn-ghost {
+      background: var(--surface-elevated);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    /* Telemetry HUD */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .tele-card {
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: border-color 0.2s ease;
+    }
+    .tele-card.pop {
+      animation: popSpring 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes popSpring {
+      0%   { transform: scale(0.96); border-color: var(--accent); }
+      60%  { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+    .tele-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .tele-val {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: #fff;
+    }
+
+    .progress-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--amber), var(--emerald));
+      transition: width 0.25s ease;
+    }
+
+    /* Toggle Switch */
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-label input {
+      appearance: none;
+      width: 34px;
+      height: 19px;
+      padding: 0;
+      border-radius: 999px;
+      background: #1e293b;
+      position: relative;
+      cursor: pointer;
+    }
+    .switch-label input::after {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #94a3b8;
+      top: 2px;
+      left: 3px;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .switch-label input:checked {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: var(--accent);
+    }
+    .switch-label input:checked::after {
+      transform: translateX(14px);
+      background: var(--accent);
+    }
+
+    /* Class Inventory Chips */
+    .class-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 210px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .class-chip {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .class-chip:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-bright);
+    }
+    .class-chip.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .class-chip.missing {
+      border-color: rgba(245, 158, 11, 0.55);
+      animation: pulseBorder 2s infinite;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25); }
+      50%      { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0); }
+    }
+    .chip-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .chip-count {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Pipeline Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 14px 0;
+    }
+    .step-node {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      position: relative;
+      overflow: hidden;
+      transition: all 0.25s ease;
+    }
+    .step-node.active {
+      color: #e0f2fe;
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .step-node.active::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.25), transparent);
+      animation: shimmer 1.4s infinite;
+    }
+    .step-node.done {
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .step-node.failed {
+      color: #fecdd3;
+      border-color: rgba(244, 63, 94, 0.6);
+      background: rgba(244, 63, 94, 0.12);
+    }
+    @keyframes shimmer {
+      from { transform: translateX(-100%); }
+      to   { transform: translateX(100%); }
+    }
+
+    /* Monitoring Bars */
+    .dist-row {
+      display: grid;
+      grid-template-columns: 105px 1fr 38px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      margin-top: 6px;
+    }
+    .dist-bar-bg {
+      height: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .dist-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.4s ease;
+    }
+
+    details {
+      margin-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    pre {
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      max-height: 170px;
+      margin: 8px 0 0;
+    }
+
+    /* Toast Notifications */
+    .toast-stack {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 50;
+    }
+    .toast {
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-bright);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      animation: toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(24px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>GestureOps Studio — Real-Time Vision & Automated MLOps</h1>
-    <span id="modelBadge" class="badge">Loading model...</span>
-  </header>
+  <div class="ambient-bg">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
 
-  <div class="grid">
-    <div>
-      <div class="card">
-        <h2>1. Live Camera & Real-Time Recognition</h2>
-        <div class="video-wrap">
-          <img id="videoFeed" alt="Live Webcam Feed" onerror="handleFeedError()" />
-          <span id="videoPlaceholder" style="color: var(--muted);">Camera stopped — select index and click Start Camera</span>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-mark">G</div>
+        <div>
+          <h1>GestureOps Studio</h1>
+          <p>Real-Time MediaPipe Landmarks · PyTorch Geometric MLP · Automated MLOps</p>
         </div>
-        <div class="row">
-          <label>Camera Index:
-            <select id="cameraIdx">
-              <option value="0">0 (Default)</option>
-              <option value="1">1 (Secondary)</option>
+      </div>
+      <div class="header-badges">
+        <span id="camBadge" class="pill"><span id="camDot" class="dot amber"></span><span id="camBadgeText">Camera Idle</span></span>
+        <span id="modelBadge" class="pill accent">Loading model...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left Column: Live Vision Stage -->
+      <div>
+        <div class="card card-delay-1">
+          <div class="card-header">
+            <h2 class="card-title">Live Vision & Inference Stage</h2>
+            <span id="fpsLabel" class="card-sub">0.0 FPS</span>
+          </div>
+
+          <div id="videoStage" class="video-stage">
+            <div class="vf-corner vf-tl"></div>
+            <div class="vf-corner vf-tr"></div>
+            <div class="vf-corner vf-bl"></div>
+            <div class="vf-corner vf-br"></div>
+            <div id="recOverlay" class="rec-overlay"><span class="dot rose"></span><span id="recOverlayText">REC</span></div>
+
+            <img id="videoFeed" alt="Live Webcam Feed" onerror="handleFeedError()" />
+            <div id="videoPlaceholder" class="placeholder-box">
+              <div class="radar-ring">📷</div>
+              <div style="font-weight: 600; color: #e2e8f0;">Camera Feed Standby</div>
+              <div style="font-size: 0.82rem; margin-top: 4px;">Pick camera index below and click Start Camera</div>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <select id="cameraIdx" aria-label="Camera Index">
+              <option value="0">Camera 0 (Default)</option>
+              <option value="1">Camera 1 (Secondary)</option>
             </select>
-          </label>
-          <button class="btn-primary" onclick="startCamera()">Start Camera</button>
-          <button class="btn-red" onclick="stopCamera()">Stop Camera</button>
-        </div>
-        <div class="stat-grid">
-          <div class="stat"><div class="label">Predicted Gesture</div><div id="statGesture" class="val">NO_HAND</div></div>
-          <div class="stat"><div class="label">Confidence / FPS</div><div id="statConf" class="val">0% | 0 FPS</div></div>
-          <div class="stat"><div class="label">Dispatched Action</div><div id="statAction" class="val">None</div></div>
-          <div class="stat"><div class="label">Recording Status</div><div id="statRec" class="val">Idle</div></div>
-        </div>
-        <div id="cameraError" class="msg" style="color: var(--red);"></div>
-      </div>
-    </div>
+            <button class="btn-primary" onclick="startCamera()">▶ Start Camera</button>
+            <button class="btn-rose" onclick="stopCamera()">■ Stop Camera</button>
+          </div>
 
-    <div>
-      <div class="card">
-        <h2>2. Dataset Coverage, Recording & New Classes</h2>
-        <div class="row">
-          <select id="classSelect" style="flex: 1;"></select>
-          <label style="font-size: 0.85rem;"><input type="checkbox" id="newSessionChk" /> New session</label>
-          <button class="btn-green" onclick="startRecording()">Record</button>
-          <button class="btn-red" onclick="stopRecording()">Pause</button>
+          <div class="telemetry-grid">
+            <div id="cardGesture" class="tele-card">
+              <div class="tele-label">Predicted Gesture</div>
+              <div id="statGesture" class="tele-val">NO_HAND</div>
+            </div>
+            <div class="tele-card">
+              <div class="tele-label">Model Confidence</div>
+              <div id="statConf" class="tele-val">0%</div>
+              <div class="progress-track"><div id="confFill" class="progress-fill"></div></div>
+            </div>
+            <div id="cardAction" class="tele-card">
+              <div class="tele-label">Dispatched Action</div>
+              <div id="statAction" class="tele-val">None</div>
+            </div>
+            <div class="tele-card">
+              <div class="tele-label">Session Collector</div>
+              <div id="statRec" class="tele-val">Idle (0 saved)</div>
+            </div>
+          </div>
+          <div id="cameraError" style="margin-top: 10px; font-size: 0.82rem; color: var(--rose);"></div>
         </div>
-        <div id="datasetSummary" class="chips"></div>
-        <hr style="border-color: var(--border); margin: 14px 0;" />
-        <div class="row">
-          <input id="newClassName" placeholder="New gesture (e.g. WAVE)" style="flex: 1;" />
-          <input id="newClassAction" placeholder="Action (e.g. Greet)" style="flex: 1;" />
-          <button class="btn-amber" onclick="addClass()">Add Class</button>
-        </div>
-        <div id="classMsg" class="msg"></div>
       </div>
 
-      <div class="card">
-        <h2>3. Automated MLOps Retrain & Hot-Reload</h2>
-        <p class="msg" style="margin-top: 0;">Runs Validation → Session/Block Split → EXP-001..004 → MLflow Registry → Promotion Gate → Live Model Hot-Reload.</p>
-        <div class="row">
-          <button class="btn-primary" onclick="triggerRetrain()">Run Automated Retrain</button>
-          <span id="pipelineState" class="badge">idle</span>
-        </div>
-        <pre id="pipelineOutput">No retrain run triggered in this session yet.</pre>
-      </div>
+      <!-- Right Column: Classes, Automated Retrain & Drift -->
+      <div>
+        <div class="card card-delay-1">
+          <div class="card-header">
+            <h2 class="card-title">Dataset Collector & Dynamic Classes</h2>
+            <span id="dsMeta" class="card-sub">Loading...</span>
+          </div>
 
-      <div class="card">
-        <h2>4. Serving & Drift Monitoring</h2>
-        <div class="row">
-          <button onclick="refreshMonitoring()">Refresh Drift & Metrics</button>
+          <div class="controls-row" style="margin-top: 0;">
+            <select id="classSelect" style="flex: 1;"></select>
+            <label class="switch-label">
+              <input type="checkbox" id="newSessionChk" />
+              New session
+            </label>
+          </div>
+          <div class="controls-row">
+            <button class="btn-emerald" onclick="startRecording()">● Record Samples</button>
+            <button class="btn-ghost" onclick="stopRecording()">⏸ Pause</button>
+          </div>
+
+          <div id="datasetSummary" class="class-grid"></div>
+
+          <div class="controls-row" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+            <input id="newClassName" placeholder="New class (e.g. WAVE)" style="flex: 1; min-width: 120px;" />
+            <input id="newClassAction" placeholder="Action (e.g. Greet)" style="flex: 1; min-width: 120px;" />
+            <button class="btn-amber" onclick="addClass()">+ Add Class</button>
+          </div>
+          <div id="classMsg" style="margin-top: 8px; font-size: 0.82rem; color: var(--muted);"></div>
         </div>
-        <pre id="monitorOutput">Click "Refresh Drift & Metrics" to inspect live drift.</pre>
+
+        <div class="card card-delay-2">
+          <div class="card-header">
+            <h2 class="card-title">Automated MLOps Pipeline</h2>
+            <span id="pipelineState" class="pill">idle</span>
+          </div>
+
+          <div class="stepper">
+            <div id="step-val" class="step-node">1. Validate</div>
+            <div id="step-prep" class="step-node">2. Split</div>
+            <div id="step-train" class="step-node">3. Train x4</div>
+            <div id="step-gate" class="step-node">4. MLflow</div>
+            <div id="step-reload" class="step-node">5. Reload</div>
+          </div>
+
+          <div class="controls-row" style="margin-top: 6px;">
+            <button id="retrainBtn" class="btn-primary" onclick="triggerRetrain()">⚡ Run Automated Retrain</button>
+            <span id="pipelineSummary" class="card-sub">Ready to validate, train & hot-reload</span>
+          </div>
+
+          <details>
+            <summary>View pipeline execution payload</summary>
+            <pre id="pipelineOutput">No retrain run triggered in this session yet.</pre>
+          </details>
+        </div>
+
+        <div class="card card-delay-3">
+          <div class="card-header">
+            <h2 class="card-title">Serving & Drift Telemetry</h2>
+            <button class="btn-ghost" style="padding: 5px 10px; font-size: 0.78rem;" onclick="refreshMonitoring()">↻ Refresh</button>
+          </div>
+
+          <div class="telemetry-grid" style="margin-top: 0;">
+            <div class="tele-card">
+              <div class="tele-label">API Requests</div>
+              <div id="monReqs" class="tele-val">—</div>
+            </div>
+            <div class="tele-card">
+              <div class="tele-label">Drifted Features</div>
+              <div id="monDrift" class="tele-val">—</div>
+            </div>
+          </div>
+
+          <div id="distBars" style="margin-top: 12px;"></div>
+
+          <details>
+            <summary>View raw monitoring JSON</summary>
+            <pre id="monitorOutput">Click Refresh to inspect serving metrics and feature drift.</pre>
+          </details>
+        </div>
       </div>
     </div>
   </div>
 
+  <div id="toastStack" class="toast-stack"></div>
+
   <script>
     let classMap = {};
+    let lastGesture = "NO_HAND";
+    let lastAction = "None";
+
+    function showToast(text) {
+      const stack = document.getElementById("toastStack");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = text;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateX(20px)";
+        el.style.transition = "all 0.25s ease";
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function pulseCard(id) {
+      const el = document.getElementById(id);
+      el.classList.remove("pop");
+      void el.offsetWidth;
+      el.classList.add("pop");
+    }
 
     function handleFeedError() {
-      const img = document.getElementById('videoFeed');
-      img.style.display = 'none';
-      document.getElementById('videoPlaceholder').style.display = 'inline';
+      const img = document.getElementById("videoFeed");
+      img.style.display = "none";
+      document.getElementById("videoPlaceholder").style.display = "block";
+      document.getElementById("videoStage").classList.remove("is-live");
     }
 
     async function loadClassesAndDataset() {
-      const [clsRes, dsRes] = await Promise.all([fetch('/classes'), fetch('/datasets/summary')]);
+      const [clsRes, dsRes] = await Promise.all([fetch("/classes"), fetch("/datasets/summary")]);
       const data = await clsRes.json();
       const ds = await dsRes.json();
       classMap = data.classes;
 
-      const sel = document.getElementById('classSelect');
+      document.getElementById("dsMeta").textContent = `${ds.total_rows.toLocaleString()} samples · ${ds.num_sessions} sessions`;
+
+      const sel = document.getElementById("classSelect");
       const prev = sel.value;
-      sel.innerHTML = '';
+      sel.innerHTML = "";
       for (const [id, name] of Object.entries(data.classes)) {
-        const opt = document.createElement('option');
+        const opt = document.createElement("option");
         opt.value = id;
-        opt.textContent = `${id}: ${name} (${data.actions[name] || ''})`;
+        opt.textContent = `${id}: ${name} → ${data.actions[name] || ""}`;
         sel.appendChild(opt);
       }
-      if (prev) sel.value = prev;
+      if (prev && classMap[prev] !== undefined) sel.value = prev;
 
-      const chips = document.getElementById('datasetSummary');
-      chips.innerHTML = '';
+      const chips = document.getElementById("datasetSummary");
+      chips.innerHTML = "";
       for (const [id, name] of Object.entries(data.classes)) {
         const count = ds.class_counts?.[id] ?? 0;
-        const chip = document.createElement('span');
-        chip.className = count === 0 ? 'chip missing' : 'chip';
-        chip.textContent = `${id}:${name} (${count})`;
+        const chip = document.createElement("div");
+        chip.className = `class-chip${count === 0 ? " missing" : ""}${sel.value === id ? " selected" : ""}`;
+        chip.onclick = () => {
+          sel.value = id;
+          loadClassesAndDataset();
+        };
+        chip.innerHTML = `
+          <div class="chip-top"><span>${id} · ${name}</span></div>
+          <div class="chip-count">${count === 0 ? "Needs samples" : `${count.toLocaleString()} samples`}</div>
+        `;
         chips.appendChild(chip);
       }
     }
 
     async function loadModelInfo() {
-      const badge = document.getElementById('modelBadge');
-      const res = await fetch('/model/info');
+      const badge = document.getElementById("modelBadge");
+      const res = await fetch("/model/info");
       if (res.ok) {
         const info = await res.json();
-        const f1 = info.test_metrics?.f1_macro ? ` | F1 ${(info.test_metrics.f1_macro * 100).toFixed(1)}%` : '';
-        badge.textContent = `Model: ${info.model_version} (${info.num_classes} classes${f1})`;
+        const f1 = info.test_metrics?.f1_macro ? ` · ${(info.test_metrics.f1_macro * 100).toFixed(1)}% F1` : "";
+        badge.textContent = `${info.model_version} · ${info.num_classes} classes${f1}`;
       } else {
-        badge.textContent = 'No model loaded';
+        badge.textContent = "No model loaded";
       }
     }
 
     async function startCamera() {
-      const idx = parseInt(document.getElementById('cameraIdx').value, 10);
-      await fetch('/camera/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const idx = parseInt(document.getElementById("cameraIdx").value, 10);
+      await fetch("/camera/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ camera_index: idx })
       });
-      const img = document.getElementById('videoFeed');
+      const img = document.getElementById("videoFeed");
       img.src = `/video_feed?t=${Date.now()}`;
-      img.style.display = 'block';
-      document.getElementById('videoPlaceholder').style.display = 'none';
+      img.style.display = "block";
+      document.getElementById("videoPlaceholder").style.display = "none";
+      document.getElementById("videoStage").classList.add("is-live");
+      showToast(`Started camera index ${idx}`);
     }
 
     async function stopCamera() {
-      await fetch('/camera/stop', { method: 'POST' });
-      const img = document.getElementById('videoFeed');
-      img.src = '';
+      await fetch("/camera/stop", { method: "POST" });
+      document.getElementById("videoFeed").src = "";
       handleFeedError();
+      showToast("Camera stopped");
     }
 
     async function startRecording() {
-      const label = parseInt(document.getElementById('classSelect').value, 10);
-      const newSession = document.getElementById('newSessionChk').checked;
-      const res = await fetch('/collect/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const label = parseInt(document.getElementById("classSelect").value, 10);
+      const newSession = document.getElementById("newSessionChk").checked;
+      const res = await fetch("/collect/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label, new_session: newSession })
       });
       const data = await res.json();
-      document.getElementById('newSessionChk').checked = false;
-      document.getElementById('classMsg').textContent = res.ok
-        ? `Recording class ${label} (${classMap[label] || ''}) to ${data.recording_session_id}`
-        : (data.detail || 'Error starting recording');
+      document.getElementById("newSessionChk").checked = false;
+      if (res.ok) {
+        const msg = `Recording ${classMap[label] || label} to ${data.recording_session_id}`;
+        document.getElementById("classMsg").textContent = msg;
+        showToast(msg);
+      } else {
+        document.getElementById("classMsg").textContent = data.detail || "Error starting recording";
+      }
     }
 
     async function stopRecording() {
-      const res = await fetch('/collect/stop', { method: 'POST' });
+      const res = await fetch("/collect/stop", { method: "POST" });
       const data = await res.json();
-      document.getElementById('classMsg').textContent = `Paused recording. Total session samples: ${data.recorded_count}`;
+      document.getElementById("classMsg").textContent = `Paused recording (${data.recorded_count} samples in session)`;
+      showToast("Recording paused");
       await loadClassesAndDataset();
     }
 
     async function addClass() {
-      const name = document.getElementById('newClassName').value.trim();
-      const action = document.getElementById('newClassAction').value.trim();
+      const name = document.getElementById("newClassName").value.trim();
+      const action = document.getElementById("newClassAction").value.trim();
       if (!name) return;
-      const res = await fetch('/classes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/classes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, action: action || name })
       });
       const data = await res.json();
       if (res.ok) {
-        document.getElementById('classMsg').textContent = `Added class ${data.id}: ${data.name} -> ${data.action}. Record samples, then click Run Automated Retrain.`;
-        document.getElementById('newClassName').value = '';
-        document.getElementById('newClassAction').value = '';
+        const msg = `Registered ${data.id}: ${data.name} → ${data.action}`;
+        document.getElementById("classMsg").textContent = `${msg}. Record samples then click Run Automated Retrain.`;
+        document.getElementById("newClassName").value = "";
+        document.getElementById("newClassAction").value = "";
+        showToast(msg);
         await loadClassesAndDataset();
       } else {
-        document.getElementById('classMsg').textContent = data.detail || 'Error adding class';
+        document.getElementById("classMsg").textContent = data.detail || "Error adding class";
       }
+    }
+
+    function updateStepper(state) {
+      const nodes = ["step-val", "step-prep", "step-train", "step-gate", "step-reload"];
+      nodes.forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove("active", "done", "failed");
+        if (state === "running") el.classList.add("active");
+        if (state === "completed") el.classList.add("done");
+        if (state === "failed") el.classList.add("failed");
+      });
     }
 
     async function triggerRetrain() {
-      const res = await fetch('/pipeline/retrain', { method: 'POST' });
+      const btn = document.getElementById("retrainBtn");
+      btn.disabled = true;
+      const res = await fetch("/pipeline/retrain", { method: "POST" });
       const data = await res.json();
-      document.getElementById('pipelineState').textContent = data.state;
-      document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
-      setTimeout(pollPipeline, 1500);
+      document.getElementById("pipelineState").textContent = data.state;
+      document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
+      updateStepper(data.state);
+      showToast("Automated MLOps retrain started");
+      setTimeout(pollPipeline, 1200);
     }
 
     async function pollPipeline() {
-      const res = await fetch('/pipeline/status');
+      const res = await fetch("/pipeline/status");
       const data = await res.json();
-      document.getElementById('pipelineState').textContent = data.state;
-      if (data.state !== 'idle') {
-        document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
-      }
-      if (data.state === 'running') {
+      const btn = document.getElementById("retrainBtn");
+      document.getElementById("pipelineState").textContent = data.state;
+      updateStepper(data.state);
+
+      if (data.state === "running") {
+        btn.disabled = true;
+        document.getElementById("pipelineSummary").textContent = "Training EXP-001..004 & logging to MLflow...";
+        document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
         setTimeout(pollPipeline, 1500);
-      } else if (data.state === 'completed') {
-        await loadModelInfo();
-        await loadClassesAndDataset();
+      } else {
+        btn.disabled = false;
+        if (data.state === "completed" && data.last_result) {
+          const r = data.last_result;
+          const f1 = r.test_metrics?.f1_macro ? `${(r.test_metrics.f1_macro * 100).toFixed(2)}%` : "n/a";
+          document.getElementById("pipelineSummary").textContent =
+            `${r.promoted ? "Promoted" : "Kept champion"} · ${r.best_run} · ${r.num_classes} classes · F1 ${f1}`;
+          document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
+          await loadModelInfo();
+          await loadClassesAndDataset();
+        } else if (data.state === "failed") {
+          document.getElementById("pipelineSummary").textContent = `Failed: ${data.error}`;
+          document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
+        }
       }
     }
 
     async function pollCameraStatus() {
-      const res = await fetch('/camera/status');
+      const res = await fetch("/camera/status");
       if (!res.ok) return;
       const st = await res.json();
-      document.getElementById('statGesture').textContent = st.gesture;
-      document.getElementById('statConf').textContent = `${(st.confidence * 100).toFixed(0)}% | ${st.fps} FPS`;
-      document.getElementById('statAction').textContent = st.action;
-      document.getElementById('statRec').textContent = st.recording
+
+      const camDot = document.getElementById("camDot");
+      const camText = document.getElementById("camBadgeText");
+      const stage = document.getElementById("videoStage");
+      const recOv = document.getElementById("recOverlay");
+
+      if (st.running) {
+        camDot.className = st.recording ? "dot rose" : "dot";
+        camText.textContent = st.recording ? `Recording Cam ${st.camera_index}` : `Live Cam ${st.camera_index}`;
+        stage.classList.add("is-live");
+      } else {
+        camDot.className = "dot amber";
+        camText.textContent = "Camera Idle";
+        stage.classList.remove("is-live");
+      }
+
+      stage.classList.toggle("is-recording", st.recording);
+      recOv.classList.toggle("active", st.recording);
+      document.getElementById("recOverlayText").textContent = `REC · ${classMap[st.recording_label] || st.recording_label} (${st.recorded_count})`;
+
+      if (st.gesture !== lastGesture) {
+        lastGesture = st.gesture;
+        pulseCard("cardGesture");
+      }
+      if (st.action !== lastAction && st.action !== "None") {
+        lastAction = st.action;
+        pulseCard("cardAction");
+      }
+
+      const confPct = Math.round(st.confidence * 100);
+      document.getElementById("statGesture").textContent = st.gesture;
+      document.getElementById("statConf").textContent = `${confPct}%`;
+      document.getElementById("confFill").style.width = `${confPct}%`;
+      document.getElementById("statAction").textContent = st.action;
+      document.getElementById("fpsLabel").textContent = `${st.fps.toFixed(1)} FPS`;
+      document.getElementById("statRec").textContent = st.recording
         ? `REC cls=${st.recording_label} (${st.recorded_count})`
         : `Idle (${st.recorded_count} saved)`;
-      document.getElementById('cameraError').textContent = st.last_error || '';
+      document.getElementById("cameraError").textContent = st.last_error || "";
     }
 
     async function refreshMonitoring() {
-      const [mRes, dRes] = await Promise.all([fetch('/metrics'), fetch('/monitoring/drift')]);
-      const payload = { metrics: await mRes.json(), drift: await dRes.json() };
-      document.getElementById('monitorOutput').textContent = JSON.stringify(payload, null, 2);
+      const [mRes, dRes] = await Promise.all([fetch("/metrics"), fetch("/monitoring/drift")]);
+      const metrics = await mRes.json();
+      const drift = await dRes.json();
+
+      document.getElementById("monReqs").textContent = `${metrics.total_requests} (${metrics.avg_inference_time_ms} ms)`;
+      document.getElementById("monDrift").textContent =
+        drift.drifted_feature_count !== undefined
+          ? `${drift.drifted_feature_count} / 63`
+          : (drift.status || "—");
+
+      const bars = document.getElementById("distBars");
+      bars.innerHTML = "";
+      const dist = drift.prediction_distribution || metrics.prediction_counts || {};
+      const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const maxVal = Math.max(1, ...entries.map(e => e[1]));
+      for (const [name, cnt] of entries) {
+        const pct = Math.round((cnt / maxVal) * 100);
+        const row = document.createElement("div");
+        row.className = "dist-row";
+        row.innerHTML = `
+          <span style="overflow:hidden; text-overflow:ellipsis;">${name}</span>
+          <div class="dist-bar-bg"><div class="dist-bar" style="width:${pct}%"></div></div>
+          <span style="text-align:right; color:var(--muted);">${cnt}</span>
+        `;
+        bars.appendChild(row);
+      }
+
+      document.getElementById("monitorOutput").textContent = JSON.stringify({ metrics, drift }, null, 2);
     }
 
     loadClassesAndDataset();
     loadModelInfo();
     pollPipeline();
+    refreshMonitoring();
     setInterval(pollCameraStatus, 400);
   </script>
 </body>
