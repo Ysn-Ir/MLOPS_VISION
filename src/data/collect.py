@@ -15,7 +15,12 @@ from __future__ import annotations
 import argparse
 import csv
 from pathlib import Path
+import sys
 from typing import Dict, List
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import cv2
 import yaml
@@ -46,7 +51,11 @@ def next_session_id(raw_dir: Path) -> str:
     return f"session_{max_num + 1:03d}"
 
 
-def collect_session(config_path: str = "configs/config.yaml", session_id: str | None = None) -> Path:
+def collect_session(
+    config_path: str = "configs/config.yaml",
+    session_id: str | None = None,
+    camera_index: int | None = None,
+) -> Path:
     """Run interactive webcam capture and write labeled raw landmarks to CSV."""
     with open(config_path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
@@ -59,6 +68,7 @@ def collect_session(config_path: str = "configs/config.yaml", session_id: str | 
     output_path = raw_dir / f"{sid}.csv"
 
     cam_cfg = config["camera"]
+    dev_idx = cam_cfg["device_index"] if camera_index is None else camera_index
     mp_cfg = config["mediapipe"]
 
     active_label = 0
@@ -68,7 +78,7 @@ def collect_session(config_path: str = "configs/config.yaml", session_id: str | 
 
     with (
         Camera(
-            device_index=cam_cfg["device_index"],
+            device_index=dev_idx,
             width=cam_cfg["width"],
             height=cam_cfg["height"],
             fps=cam_cfg["fps"],
@@ -158,8 +168,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Collect labeled hand landmark sessions.")
     parser.add_argument("--config", default="configs/config.yaml", help="Path to config.yaml")
     parser.add_argument("--session-id", default=None, help="Optional session ID override")
+    parser.add_argument("--camera", type=int, default=None, help="Override camera device index (e.g. 0 or 1)")
     args = parser.parse_args()
-    collect_session(config_path=args.config, session_id=args.session_id)
+    collect_session(config_path=args.config, session_id=args.session_id, camera_index=args.camera)
 
 
 if __name__ == "__main__":

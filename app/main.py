@@ -13,8 +13,14 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, deque
+from pathlib import Path
+import sys
 import time
 from typing import Deque, Dict, Optional
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import cv2
 import requests
@@ -83,12 +89,17 @@ class ActionDispatcher:
         return action
 
 
-def run_app(config_path: str = "configs/config.yaml", api_url: Optional[str] = None) -> None:
+def run_app(
+    config_path: str = "configs/config.yaml",
+    api_url: Optional[str] = None,
+    camera_index: Optional[int] = None,
+) -> None:
     """Run the live webcam gesture recognition loop."""
     with open(config_path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
 
     cam_cfg = config["camera"]
+    dev_idx = cam_cfg["device_index"] if camera_index is None else camera_index
     mp_cfg = config["mediapipe"]
     srv_cfg = config["serving"]
 
@@ -107,7 +118,7 @@ def run_app(config_path: str = "configs/config.yaml", api_url: Optional[str] = N
 
     with (
         Camera(
-            device_index=cam_cfg["device_index"],
+            device_index=dev_idx,
             width=cam_cfg["width"],
             height=cam_cfg["height"],
             fps=cam_cfg["fps"],
@@ -202,8 +213,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the GestureOps real-time desktop client.")
     parser.add_argument("--config", default="configs/config.yaml", help="Path to config.yaml")
     parser.add_argument("--api-url", default=None, help="Override FastAPI base URL")
+    parser.add_argument("--camera", type=int, default=None, help="Override camera device index (e.g. 0 or 1)")
     args = parser.parse_args()
-    run_app(config_path=args.config, api_url=args.api_url)
+    run_app(config_path=args.config, api_url=args.api_url, camera_index=args.camera)
 
 
 if __name__ == "__main__":

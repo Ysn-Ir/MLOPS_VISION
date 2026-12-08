@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Optional, Tuple
 
 import cv2
@@ -31,7 +32,14 @@ class Camera:
         if self._cap is not None and self._cap.isOpened():
             return
 
-        cap = cv2.VideoCapture(self.device_index)
+        cap = (
+            cv2.VideoCapture(self.device_index, cv2.CAP_DSHOW)
+            if os.name == "nt"
+            else cv2.VideoCapture(self.device_index)
+        )
+        if not cap.isOpened() and os.name == "nt":
+            cap.release()
+            cap = cv2.VideoCapture(self.device_index)
         if not cap.isOpened():
             cap.release()
             raise RuntimeError(f"Could not open camera at index {self.device_index}.")
