@@ -23,6 +23,9 @@ mlruns/
 mlartifacts/
 mlflow.db
 
+# DVC local remote storage
+.dvc_storage/
+
 # IDE & OS
 .vscode/
 .idea/

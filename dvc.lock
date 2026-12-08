@@ -1,0 +1,117 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: python -m src.data.validate
+    deps:
+    - path: configs/config.yaml
+      hash: md5
+      md5: 9424f5989e39277f77ea8ce4f399e95f
+      size: 857
+    - path: data/raw
+      hash: md5
+      md5: f3482ec6e10f1a6faf03fd7fe605ad4b.dir
+      size: 10092786
+      nfiles: 9
+    - path: src/data/validate.py
+      hash: md5
+      md5: 713734eb9994d3ffd4fceb729db12833
+      size: 4543
+  preprocess:
+    cmd: python -m src.data.preprocess
+    deps:
+    - path: configs/config.yaml
+      hash: md5
+      md5: 9424f5989e39277f77ea8ce4f399e95f
+      size: 857
+    - path: data/raw
+      hash: md5
+      md5: f3482ec6e10f1a6faf03fd7fe605ad4b.dir
+      size: 10092786
+      nfiles: 9
+    - path: src/data/preprocess.py
+      hash: md5
+      md5: 1daae4edc49ebd6f04a60eaeb5b2979d
+      size: 10115
+    - path: src/vision/landmarks.py
+      hash: md5
+      md5: e9e7d4112cfe41b1a9688f004c1114d2
+      size: 2874
+    params:
+      params.yaml:
+        data:
+          num_features: 63
+          num_classes: 12
+          train_ratio: 0.7
+          val_ratio: 0.15
+          test_ratio: 0.15
+          random_seed: 42
+        preprocessing:
+          translation_norm: true
+          scale_norm: true
+          rotation_norm: false
+    outs:
+    - path: data/metadata/dataset_metadata.json
+      hash: md5
+      md5: 84528061e0777096387118a274ff5286
+      size: 1265
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 2753454b5cc7eb521abb80b37376d56a
+      size: 425333
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 91ee743c8cbb366f34c97f8398d0a898
+      size: 4862409
+    - path: data/processed/validation.csv
+      hash: md5
+      md5: 7ea61e9615207501cd54d4ac3e2bb2f7
+      size: 425669
+  train:
+    cmd: python -m src.models.train --all-experiments
+    deps:
+    - path: configs/config.yaml
+      hash: md5
+      md5: 9424f5989e39277f77ea8ce4f399e95f
+      size: 857
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 2753454b5cc7eb521abb80b37376d56a
+      size: 425333
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 91ee743c8cbb366f34c97f8398d0a898
+      size: 4862409
+    - path: data/processed/validation.csv
+      hash: md5
+      md5: 7ea61e9615207501cd54d4ac3e2bb2f7
+      size: 425669
+    - path: src/models/classifier.py
+      hash: md5
+      md5: 90edb13a8e2b930a456c2ea30bf4a889
+      size: 4865
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: 1390cd3c0c61e9322c1fc989fe9c8fa3
+      size: 3772
+    - path: src/models/train.py
+      hash: md5
+      md5: ef0455507b0455da14200ae441e3cfb2
+      size: 10926
+    params:
+      params.yaml:
+        training:
+          experiment_name: gestureops-mlp
+          batch_size: 64
+          epochs: 80
+          learning_rate: 0.001
+          hidden_dims:
+          - 256
+          - 128
+          dropout: 0.25
+          early_stopping_patience: 12
+          random_seed: 42
+    outs:
+    - path: artifacts/best_model.pt
+      hash: md5
+      md5: 5e88603c0ea307bd4a184e1734cd803d
+      size: 92280

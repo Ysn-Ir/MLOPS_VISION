@@ -20,7 +20,8 @@ stages:
       - data/processed/train.csv
       - data/processed/validation.csv
       - data/processed/test.csv
-      - data/metadata/dataset_metadata.json
+      - data/metadata/dataset_metadata.json:
+          cache: false
 
   train:
     cmd: python -m src.models.train --all-experiments
