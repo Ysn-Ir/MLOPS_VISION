@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Data & Artifacts (managed by DVC / MLflow later)
+data/raw/*.csv
+data/processed/*.csv
+artifacts/*
+!artifacts/.gitkeep
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# MLflow
+mlruns/
+mlartifacts/
+mlflow.db
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

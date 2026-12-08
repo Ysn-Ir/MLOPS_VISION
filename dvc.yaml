@@ -1,0 +1,38 @@
+stages:
+  validate:
+    cmd: python -m src.data.validate
+    deps:
+      - data/raw
+      - src/data/validate.py
+      - configs/config.yaml
+
+  preprocess:
+    cmd: python -m src.data.preprocess
+    deps:
+      - data/raw
+      - src/data/preprocess.py
+      - src/vision/landmarks.py
+      - configs/config.yaml
+    params:
+      - data
+      - preprocessing
+    outs:
+      - data/processed/train.csv
+      - data/processed/validation.csv
+      - data/processed/test.csv
+      - data/metadata/dataset_metadata.json
+
+  train:
+    cmd: python -m src.models.train --all-experiments
+    deps:
+      - data/processed/train.csv
+      - data/processed/validation.csv
+      - data/processed/test.csv
+      - src/models/classifier.py
+      - src/models/train.py
+      - src/models/evaluate.py
+      - configs/config.yaml
+    params:
+      - training
+    outs:
+      - artifacts/best_model.pt

@@ -1,0 +1,44 @@
+project:
+  name: GestureOps
+  version: 0.1.0
+
+classes:
+  0: OPEN_PALM
+  1: FIST
+  2: THUMBS_UP
+  3: VICTORY
+  4: OK
+  5: POINTING
+
+actions:
+  OPEN_PALM: Pause
+  FIST: Stop
+  THUMBS_UP: Confirm
+  VICTORY: Next
+  OK: Select
+  POINTING: Previous
+
+camera:
+  device_index: 0
+  width: 640
+  height: 480
+  fps: 30
+  flip_horizontal: true
+
+mediapipe:
+  model_path: artifacts/hand_landmarker.task
+  max_num_hands: 1
+  min_detection_confidence: 0.7
+  min_tracking_confidence: 0.5
+
+paths:
+  raw_data_dir: data/raw
+  processed_data_dir: data/processed
+  metadata_dir: data/metadata
+  artifacts_dir: artifacts
+
+serving:
+  host: 127.0.0.1
+  port: 8000
+  confidence_threshold: 0.70
+  smoothing_window: 5

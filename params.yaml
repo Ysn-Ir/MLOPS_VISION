@@ -1,0 +1,22 @@
+data:
+  num_features: 63
+  num_classes: 6
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+  random_seed: 42
+
+preprocessing:
+  translation_norm: true
+  scale_norm: true
+  rotation_norm: false
+
+training:
+  experiment_name: gestureops-mlp
+  batch_size: 32
+  epochs: 50
+  learning_rate: 0.001
+  hidden_dims: [128, 64]
+  dropout: 0.2
+  early_stopping_patience: 8
+  random_seed: 42
