@@ -16,6 +16,7 @@ COPY src/__init__.py ./src/__init__.py
 COPY src/vision/__init__.py ./src/vision/__init__.py
 COPY src/vision/landmarks.py ./src/vision/landmarks.py
 COPY src/data/__init__.py ./src/data/__init__.py
+COPY src/data/collect.py ./src/data/collect.py
 COPY src/data/validate.py ./src/data/validate.py
 COPY src/models/__init__.py ./src/models/__init__.py
 COPY src/models/classifier.py ./src/models/classifier.py

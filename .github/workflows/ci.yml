@@ -43,3 +43,6 @@ jobs:
 
       - name: Build inference API Docker image
         run: docker build -t gestureops-api:ci .
+
+      - name: Smoke-test container app import
+        run: docker run --rm gestureops-api:ci python -c "from api.main import app; print(app.title)"

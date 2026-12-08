@@ -99,4 +99,6 @@ Triggering `POST /pipeline/retrain` (or clicking **Run Automated Retrain** in Ge
 | `GET /video_feed` | Live MJPEG stream with landmark skeleton & HUD overlay |
 | `POST /collect/start` / `stop` | Record labeled landmarks from the live stream |
 | `POST /pipeline/retrain` / `GET /pipeline/status` | Trigger and monitor automated retraining |
+| `POST /pipeline/retrain-if-drifted` | Trigger retraining automatically when drift or confidence thresholds fail |
 | `GET /monitoring/drift` | Feature mean-shift & confidence drift summary |
+| `POST /monitoring/report` / `GET /monitoring/report` | Generate and view the Evidently HTML `DataDriftPreset` report |

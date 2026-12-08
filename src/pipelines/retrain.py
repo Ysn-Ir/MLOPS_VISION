@@ -10,11 +10,6 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import yaml
 
-from src.data.preprocess import preprocess_dataset
-from src.data.validate import load_raw_csvs, validate_dataframe
-from src.models.classifier import load_checkpoint
-from src.models.train import EXPERIMENTS, register_champion_in_mlflow, train_single_run
-
 
 def register_gesture_class(
     class_name: str,
@@ -57,6 +52,8 @@ def _read_current_champion(best_model_path: Path) -> Tuple[int, float]:
     """Return (num_classes, f1_macro) of existing best_model.pt, or (0, -1.0) if absent."""
     if not best_model_path.exists():
         return 0, -1.0
+    from src.models.classifier import load_checkpoint
+
     model, meta = load_checkpoint(best_model_path, device="cpu")
     f1 = float(meta.get("test_metrics", {}).get("f1_macro", 0.0))
     return int(model.num_classes), f1
@@ -70,6 +67,10 @@ def run_retrain_pipeline(
     on_model_promoted: Optional[Callable[[Path], None]] = None,
 ) -> Dict[str, Any]:
     """Run automated validate -> preprocess -> train -> promotion gate -> reload."""
+    from src.data.preprocess import preprocess_dataset
+    from src.data.validate import load_raw_csvs, validate_dataframe
+    from src.models.train import EXPERIMENTS, register_champion_in_mlflow, train_single_run
+
     with open(config_path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
     with open(params_path, "r", encoding="utf-8") as f:
