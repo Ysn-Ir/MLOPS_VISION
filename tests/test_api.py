@@ -111,3 +111,25 @@ def test_camera_and_pipeline_status_endpoints(tmp_path):
     pipe_resp = client.get("/pipeline/status")
     assert pipe_resp.status_code == 200
     assert pipe_resp.json()["state"] == "idle"
+
+    ds_resp = client.get("/datasets/summary")
+    assert ds_resp.status_code == 200
+    assert ds_resp.json()["total_rows"] == 0
+    assert len(ds_resp.json()["missing_classes"]) == len(DEFAULT_CLASSES)
+
+
+def test_inference_service_hot_reload_updates_classes(tmp_path):
+    m1 = GestureMLP(input_dim=63, hidden_dims=(16,), num_classes=2, dropout=0.0)
+    p1 = save_checkpoint(m1, tmp_path / "m1.pt", metadata={"run_name": "v1", "class_names": ["A", "B"]})
+    svc = GestureInferenceService(model_path=p1)
+    assert svc.get_model_info()["num_classes"] == 2
+
+    m2 = GestureMLP(input_dim=63, hidden_dims=(16,), num_classes=3, dropout=0.0)
+    p2 = save_checkpoint(m2, tmp_path / "m2.pt", metadata={"run_name": "v2", "class_names": ["A", "B", "C"]})
+    svc.load(p2)
+
+    info = svc.get_model_info()
+    assert info["num_classes"] == 3
+    assert info["class_names"] == ["A", "B", "C"]
+    pred = svc.predict(np.linspace(0.0, 1.0, 63, dtype=np.float32).tolist(), log_event=False)
+    assert pred["gesture"] in {"A", "B", "C"}

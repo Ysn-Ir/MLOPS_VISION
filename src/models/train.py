@@ -6,7 +6,7 @@ import argparse
 import copy
 from pathlib import Path
 import time
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import mlflow
 import mlflow.pytorch
@@ -187,6 +187,27 @@ def train_single_run(
         }
 
 
+def register_champion_in_mlflow(
+    run_id: str,
+    model_name: str = "GestureOpsClassifier",
+    alias: str = "champion",
+) -> Optional[str]:
+    """Register an MLflow run model and assign the champion alias."""
+    try:
+        client = mlflow.MlflowClient()
+        model_uri = f"runs:/{run_id}/gesture_classifier"
+        reg = mlflow.register_model(model_uri=model_uri, name=model_name)
+        client.set_registered_model_alias(
+            name=model_name,
+            alias=alias,
+            version=reg.version,
+        )
+        return str(reg.version)
+    except Exception as exc:
+        print(f"Warning: could not register model in MLflow Registry: {exc}")
+        return None
+
+
 def run_experiment_suite(config_path: str = "configs/config.yaml", params_path: str = "params.yaml") -> List[Dict[str, Any]]:
     """Run EXP-001 through EXP-004 and promote the highest-F1 model to best_model.pt."""
     with open(config_path, "r", encoding="utf-8") as f:
@@ -231,18 +252,9 @@ def run_experiment_suite(config_path: str = "configs/config.yaml", params_path: 
     best_dst.write_bytes(best_src.read_bytes())
     print(f"Best model: {best['run_name']} -> copied to {best_dst}")
 
-    try:
-        client = mlflow.MlflowClient()
-        model_uri = f"runs:/{best['run_id']}/gesture_classifier"
-        reg = mlflow.register_model(model_uri=model_uri, name="GestureOpsClassifier")
-        client.set_registered_model_alias(
-            name="GestureOpsClassifier",
-            alias="champion",
-            version=reg.version,
-        )
-        print(f"Registered GestureOpsClassifier v{reg.version} with alias 'champion'")
-    except Exception as exc:
-        print(f"Warning: could not register model in MLflow Registry: {exc}")
+    version = register_champion_in_mlflow(best["run_id"])
+    if version is not None:
+        print(f"Registered GestureOpsClassifier v{version} with alias 'champion'")
 
     return results
 

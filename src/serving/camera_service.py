@@ -53,15 +53,28 @@ class CameraStreamService:
             return yaml.safe_load(f)
 
     def start(self, camera_index: Optional[int] = None) -> Dict[str, Any]:
-        """Start the background camera + MediaPipe loop if not already running."""
-        with self._lock:
-            if self._running and self._thread is not None and self._thread.is_alive():
-                return self.get_status()
+        """Start (or switch) the background camera + MediaPipe loop."""
+        cfg = self._load_config()
+        target_index = (
+            cfg["camera"]["device_index"] if camera_index is None else int(camera_index)
+        )
 
-            cfg = self._load_config()
-            self._camera_index = (
-                cfg["camera"]["device_index"] if camera_index is None else int(camera_index)
+        with self._lock:
+            already_running = (
+                self._running
+                and self._thread is not None
+                and self._thread.is_alive()
             )
+            same_camera = self._camera_index == target_index
+
+        if already_running and same_camera:
+            return self.get_status()
+        if already_running and not same_camera:
+            self.stop()
+
+        with self._lock:
+            self._camera_index = target_index
+            self._latest_jpeg = None
             self._last_error = None
             self._stop_event.clear()
             self._running = True
@@ -79,10 +92,19 @@ class CameraStreamService:
         with self._lock:
             self._running = False
             self._recording = False
+            self._latest_jpeg = None
+            self._current_gesture = "NO_HAND"
+            self._current_confidence = 0.0
+            self._fps = 0.0
             self._thread = None
         return self.get_status()
 
-    def start_recording(self, label: int, session_id: Optional[str] = None) -> Dict[str, Any]:
+    def start_recording(
+        self,
+        label: int,
+        session_id: Optional[str] = None,
+        new_session: bool = False,
+    ) -> Dict[str, Any]:
         """Enable recording detected landmarks to data/raw/<session_id>.csv."""
         cfg = self._load_config()
         classes = {int(k): v for k, v in cfg["classes"].items()}
@@ -93,7 +115,14 @@ class CameraStreamService:
         raw_dir.mkdir(parents=True, exist_ok=True)
 
         with self._lock:
-            sid = session_id or self._recording_session_id or next_session_id(raw_dir)
+            if session_id:
+                sid = session_id
+            elif new_session or self._recording_session_id is None:
+                sid = next_session_id(raw_dir)
+                self._recorded_count = 0
+            else:
+                sid = self._recording_session_id
+
             out_path = raw_dir / f"{sid}.csv"
             if not out_path.exists():
                 with open(out_path, "w", newline="", encoding="utf-8") as f:
@@ -139,6 +168,8 @@ class CameraStreamService:
         )
         dispatcher = ActionDispatcher(action_map=cfg["actions"], cooldown_seconds=1.0)
         prev_time = time.perf_counter()
+        last_cfg_refresh = time.monotonic()
+        frame_counter = 0
 
         try:
             import cv2
@@ -166,9 +197,16 @@ class CameraStreamService:
                         time.sleep(0.02)
                         continue
 
+                    frame_counter += 1
                     now = time.perf_counter()
                     fps = 1.0 / max(now - prev_time, 1e-6)
                     prev_time = now
+
+                    # Refresh action mappings periodically so hot-reloaded new classes work live.
+                    mono_now = time.monotonic()
+                    if mono_now - last_cfg_refresh > 2.0:
+                        dispatcher.action_map = dict(self._load_config()["actions"])
+                        last_cfg_refresh = mono_now
 
                     det = detector.detect(frame)
                     display_gesture = "NO_HAND"
@@ -177,7 +215,6 @@ class CameraStreamService:
                     if det.detected and det.landmarks is not None:
                         draw_landmarks(frame, det.landmarks)
 
-                        # Handle live sample recording if active
                         with self._lock:
                             rec_active = self._recording
                             rec_path = self._recording_path
@@ -191,10 +228,14 @@ class CameraStreamService:
                             with self._lock:
                                 self._recorded_count += 1
 
-                        # Run in-process inference if model is loaded
                         if self.inference_service.is_loaded:
                             norm = normalize_landmarks(det.landmarks)
-                            pred = self.inference_service.predict(norm, normalize=False)
+                            # Sample drift logs every 10th frame to avoid bloated CSVs at 30 FPS.
+                            pred = self.inference_service.predict(
+                                norm,
+                                normalize=False,
+                                log_event=(frame_counter % 10 == 0),
+                            )
                             display_gesture = pred["gesture"]
                             display_conf = float(pred["confidence"])
                             stable = smoother.update(display_gesture, display_conf)

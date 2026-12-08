@@ -6,6 +6,7 @@ import argparse
 import csv
 from datetime import datetime, timezone
 from pathlib import Path
+import threading
 from typing import Any, Dict, Sequence
 
 import numpy as np
@@ -22,6 +23,7 @@ class InferenceLogger:
     def __init__(self, log_path: str | Path = "artifacts/inference_log.csv") -> None:
         self.log_path = Path(log_path)
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
 
     def log(
         self,
@@ -30,18 +32,18 @@ class InferenceLogger:
         confidence: float,
         inference_time_ms: float,
     ) -> None:
-        """Append a single inference event."""
+        """Append a single inference event in a thread-safe manner."""
         if len(features) != len(FEATURE_COLUMNS):
             raise ValueError(f"Expected {len(FEATURE_COLUMNS)} features, got {len(features)}.")
 
-        write_header = not self.log_path.exists()
         timestamp = datetime.now(timezone.utc).isoformat()
-
-        with open(self.log_path, "a", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            if write_header:
-                writer.writerow(MONITOR_COLUMNS)
-            writer.writerow([*features, predicted_gesture, confidence, inference_time_ms, timestamp])
+        with self._lock:
+            write_header = not self.log_path.exists()
+            with open(self.log_path, "a", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                if write_header:
+                    writer.writerow(MONITOR_COLUMNS)
+                writer.writerow([*features, predicted_gesture, confidence, inference_time_ms, timestamp])
 
 
 def compute_basic_drift_summary(

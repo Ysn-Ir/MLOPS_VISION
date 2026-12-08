@@ -18,6 +18,7 @@ from api.schemas import (
     CameraStartRequest,
     CameraStatusResponse,
     ClassesResponse,
+    DatasetSummaryResponse,
     HealthResponse,
     MetricsResponse,
     ModelInfoResponse,
@@ -26,6 +27,7 @@ from api.schemas import (
     PredictResponse,
     RecordStartRequest,
 )
+from src.data.validate import load_raw_csvs
 from src.monitoring.monitor import InferenceLogger, compute_basic_drift_summary
 from src.pipelines.retrain import PipelineManager, register_gesture_class
 from src.serving.camera_service import CameraStreamService
@@ -158,6 +160,7 @@ def create_app(
             status = app.state.camera_service.start_recording(
                 label=request.label,
                 session_id=request.session_id,
+                new_session=request.new_session,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -166,6 +169,32 @@ def create_app(
     @app.post("/collect/stop", response_model=CameraStatusResponse)
     def collect_stop() -> CameraStatusResponse:
         return CameraStatusResponse(**app.state.camera_service.stop_recording())
+
+    @app.get("/datasets/summary", response_model=DatasetSummaryResponse)
+    def datasets_summary() -> DatasetSummaryResponse:
+        with open(app.state.config_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        raw_dir = Path(cfg["paths"]["raw_data_dir"])
+        configured_ids = sorted(int(k) for k in cfg["classes"].keys())
+        try:
+            df = load_raw_csvs(raw_dir)
+        except FileNotFoundError:
+            return DatasetSummaryResponse(
+                total_rows=0,
+                num_sessions=0,
+                class_counts={cid: 0 for cid in configured_ids},
+                missing_classes=configured_ids,
+            )
+
+        counts_raw = df["label"].dropna().astype(int).value_counts().to_dict()
+        class_counts = {cid: int(counts_raw.get(cid, 0)) for cid in configured_ids}
+        missing = [cid for cid, cnt in class_counts.items() if cnt == 0]
+        return DatasetSummaryResponse(
+            total_rows=int(len(df)),
+            num_sessions=int(df["session_id"].nunique()),
+            class_counts=class_counts,
+            missing_classes=missing,
+        )
 
     @app.post("/pipeline/retrain", response_model=PipelineStatusResponse)
     def pipeline_retrain() -> PipelineStatusResponse:

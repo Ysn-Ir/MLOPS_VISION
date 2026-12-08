@@ -13,7 +13,7 @@ import yaml
 from src.data.preprocess import preprocess_dataset
 from src.data.validate import load_raw_csvs, validate_dataframe
 from src.models.classifier import load_checkpoint
-from src.models.train import EXPERIMENTS, train_single_run
+from src.models.train import EXPERIMENTS, register_champion_in_mlflow, train_single_run
 
 
 def register_gesture_class(
@@ -160,8 +160,10 @@ def run_retrain_pipeline(
             else f"Rejected: candidate F1={new_f1:.4f} below champion F1={old_f1:.4f}"
         )
 
+    registered_version = None
     if promoted:
         best_dst.write_bytes(Path(best["checkpoint_path"]).read_bytes())
+        registered_version = register_champion_in_mlflow(best["run_id"])
         if on_model_promoted is not None:
             on_model_promoted(best_dst)
 
@@ -169,6 +171,7 @@ def run_retrain_pipeline(
         "promoted": promoted,
         "reason": reason,
         "best_run": best["run_name"],
+        "registered_version": registered_version,
         "num_classes": new_num_classes,
         "class_names": class_names,
         "test_metrics": best["test_metrics"],

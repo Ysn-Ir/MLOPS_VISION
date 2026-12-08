@@ -18,10 +18,10 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; gap: 12px; flex-wrap: wrap; }
     h1 { margin: 0; font-size: 1.4rem; }
     .badge { padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--accent); font-size: 0.85rem; }
-    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; max-width: 1320px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; max-width: 1360px; margin: 0 auto; }
     @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
     .card h2 { margin: 0 0 12px 0; font-size: 1.05rem; color: var(--accent); }
@@ -39,6 +39,9 @@
     .stat { background: #0f172a; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
     .stat .label { font-size: 0.75rem; color: var(--muted); }
     .stat .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; background: #0f172a; border: 1px solid var(--border); }
+    .chip.missing { border-color: var(--amber); color: var(--amber); }
     pre { background: #0f172a; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; color: #cbd5e1; max-height: 180px; }
     .msg { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
   </style>
@@ -54,8 +57,8 @@
       <div class="card">
         <h2>1. Live Camera & Real-Time Recognition</h2>
         <div class="video-wrap">
-          <img id="videoFeed" alt="Live Webcam Feed" />
-          <span id="videoPlaceholder" style="color: var(--muted);">Camera stopped — click Start Camera</span>
+          <img id="videoFeed" alt="Live Webcam Feed" onerror="handleFeedError()" />
+          <span id="videoPlaceholder" style="color: var(--muted);">Camera stopped — select index and click Start Camera</span>
         </div>
         <div class="row">
           <label>Camera Index:
@@ -79,12 +82,14 @@
 
     <div>
       <div class="card">
-        <h2>2. Collect Samples & Add New Gesture Class</h2>
+        <h2>2. Dataset Coverage, Recording & New Classes</h2>
         <div class="row">
           <select id="classSelect" style="flex: 1;"></select>
+          <label style="font-size: 0.85rem;"><input type="checkbox" id="newSessionChk" /> New session</label>
           <button class="btn-green" onclick="startRecording()">Record</button>
           <button class="btn-red" onclick="stopRecording()">Pause</button>
         </div>
+        <div id="datasetSummary" class="chips"></div>
         <hr style="border-color: var(--border); margin: 14px 0;" />
         <div class="row">
           <input id="newClassName" placeholder="New gesture (e.g. WAVE)" style="flex: 1;" />
@@ -115,16 +120,39 @@
   </div>
 
   <script>
-    async function loadClasses() {
-      const res = await fetch('/classes');
-      const data = await res.json();
+    let classMap = {};
+
+    function handleFeedError() {
+      const img = document.getElementById('videoFeed');
+      img.style.display = 'none';
+      document.getElementById('videoPlaceholder').style.display = 'inline';
+    }
+
+    async function loadClassesAndDataset() {
+      const [clsRes, dsRes] = await Promise.all([fetch('/classes'), fetch('/datasets/summary')]);
+      const data = await clsRes.json();
+      const ds = await dsRes.json();
+      classMap = data.classes;
+
       const sel = document.getElementById('classSelect');
+      const prev = sel.value;
       sel.innerHTML = '';
       for (const [id, name] of Object.entries(data.classes)) {
         const opt = document.createElement('option');
         opt.value = id;
         opt.textContent = `${id}: ${name} (${data.actions[name] || ''})`;
         sel.appendChild(opt);
+      }
+      if (prev) sel.value = prev;
+
+      const chips = document.getElementById('datasetSummary');
+      chips.innerHTML = '';
+      for (const [id, name] of Object.entries(data.classes)) {
+        const count = ds.class_counts?.[id] ?? 0;
+        const chip = document.createElement('span');
+        chip.className = count === 0 ? 'chip missing' : 'chip';
+        chip.textContent = `${id}:${name} (${count})`;
+        chips.appendChild(chip);
       }
     }
 
@@ -157,20 +185,21 @@
       await fetch('/camera/stop', { method: 'POST' });
       const img = document.getElementById('videoFeed');
       img.src = '';
-      img.style.display = 'none';
-      document.getElementById('videoPlaceholder').style.display = 'inline';
+      handleFeedError();
     }
 
     async function startRecording() {
       const label = parseInt(document.getElementById('classSelect').value, 10);
+      const newSession = document.getElementById('newSessionChk').checked;
       const res = await fetch('/collect/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label })
+        body: JSON.stringify({ label, new_session: newSession })
       });
       const data = await res.json();
+      document.getElementById('newSessionChk').checked = false;
       document.getElementById('classMsg').textContent = res.ok
-        ? `Recording class ${label} to ${data.recording_session_id}`
+        ? `Recording class ${label} (${classMap[label] || ''}) to ${data.recording_session_id}`
         : (data.detail || 'Error starting recording');
     }
 
@@ -178,6 +207,7 @@
       const res = await fetch('/collect/stop', { method: 'POST' });
       const data = await res.json();
       document.getElementById('classMsg').textContent = `Paused recording. Total session samples: ${data.recorded_count}`;
+      await loadClassesAndDataset();
     }
 
     async function addClass() {
@@ -191,10 +221,10 @@
       });
       const data = await res.json();
       if (res.ok) {
-        document.getElementById('classMsg').textContent = `Added class ${data.id}: ${data.name} -> ${data.action}. Now record samples and click Run Automated Retrain.`;
+        document.getElementById('classMsg').textContent = `Added class ${data.id}: ${data.name} -> ${data.action}. Record samples, then click Run Automated Retrain.`;
         document.getElementById('newClassName').value = '';
         document.getElementById('newClassAction').value = '';
-        await loadClasses();
+        await loadClassesAndDataset();
       } else {
         document.getElementById('classMsg').textContent = data.detail || 'Error adding class';
       }
@@ -203,17 +233,23 @@
     async function triggerRetrain() {
       const res = await fetch('/pipeline/retrain', { method: 'POST' });
       const data = await res.json();
+      document.getElementById('pipelineState').textContent = data.state;
       document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
-      pollPipeline();
+      setTimeout(pollPipeline, 1500);
     }
 
     async function pollPipeline() {
       const res = await fetch('/pipeline/status');
       const data = await res.json();
       document.getElementById('pipelineState').textContent = data.state;
-      document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
-      if (data.state === 'completed') {
+      if (data.state !== 'idle') {
+        document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
+      }
+      if (data.state === 'running') {
+        setTimeout(pollPipeline, 1500);
+      } else if (data.state === 'completed') {
         await loadModelInfo();
+        await loadClassesAndDataset();
       }
     }
 
@@ -236,10 +272,10 @@
       document.getElementById('monitorOutput').textContent = JSON.stringify(payload, null, 2);
     }
 
-    loadClasses();
+    loadClassesAndDataset();
     loadModelInfo();
+    pollPipeline();
     setInterval(pollCameraStatus, 400);
-    setInterval(pollPipeline, 3000);
   </script>
 </body>
 </html>

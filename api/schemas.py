@@ -90,6 +90,16 @@ class RecordStartRequest(BaseModel):
 
     label: int = Field(..., ge=0)
     session_id: Optional[str] = None
+    new_session: bool = False
+
+
+class DatasetSummaryResponse(BaseModel):
+    """Summary of raw dataset coverage across configured classes."""
+
+    total_rows: int
+    num_sessions: int
+    class_counts: Dict[int, int]
+    missing_classes: List[int]
 
 
 class AddClassRequest(BaseModel):
