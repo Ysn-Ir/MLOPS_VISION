@@ -9,7 +9,7 @@ from src.serving.inference import DEFAULT_CLASSES, GestureInferenceService
 
 
 def _build_test_client(tmp_path) -> TestClient:
-    model = GestureMLP(input_dim=63, hidden_dims=(32,), num_classes=6, dropout=0.0)
+    model = GestureMLP(input_dim=63, hidden_dims=(32,), num_classes=len(DEFAULT_CLASSES), dropout=0.0)
     ckpt_path = save_checkpoint(
         model,
         tmp_path / "best_model.pt",
@@ -59,5 +59,5 @@ def test_model_info_endpoint(tmp_path):
     assert resp.status_code == 200
     body = resp.json()
     assert body["input_dim"] == 63
-    assert body["num_classes"] == 6
+    assert body["num_classes"] == len(DEFAULT_CLASSES)
     assert body["class_names"] == DEFAULT_CLASSES

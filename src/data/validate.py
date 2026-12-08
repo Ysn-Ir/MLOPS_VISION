@@ -34,7 +34,7 @@ class ValidationReport:
 
 def validate_dataframe(
     df: pd.DataFrame,
-    valid_labels: Iterable[int] = range(6),
+    valid_labels: Iterable[int] = range(12),
 ) -> ValidationReport:
     """Validate raw landmark DataFrame schema, values, labels, and session IDs."""
     errors: List[str] = []

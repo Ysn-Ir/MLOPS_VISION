@@ -18,6 +18,12 @@ DEFAULT_CLASSES: List[str] = [
     "VICTORY",
     "OK",
     "POINTING",
+    "THUMBS_DOWN",
+    "CALL_ME",
+    "ROCK",
+    "THREE",
+    "FOUR",
+    "MUTE",
 ]
 
 

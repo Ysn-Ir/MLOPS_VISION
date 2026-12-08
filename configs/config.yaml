@@ -9,6 +9,12 @@ classes:
   3: VICTORY
   4: OK
   5: POINTING
+  6: THUMBS_DOWN
+  7: CALL_ME
+  8: ROCK
+  9: THREE
+  10: FOUR
+  11: MUTE
 
 actions:
   OPEN_PALM: Pause
@@ -17,6 +23,12 @@ actions:
   VICTORY: Next
   OK: Select
   POINTING: Previous
+  THUMBS_DOWN: Reject
+  CALL_ME: Call
+  ROCK: Play
+  THREE: Mode_3
+  FOUR: Mode_4
+  MUTE: Mute
 
 camera:
   device_index: 0

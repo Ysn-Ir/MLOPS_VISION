@@ -128,7 +128,7 @@ def collect_session(
             )
             cv2.putText(
                 frame,
-                "Keys: 0-5 class | r rec | q save & quit",
+                "Keys: 0-9,a,b class | r rec | q save & quit",
                 (10, frame.shape[0] - 15),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.55,
@@ -147,6 +147,10 @@ def collect_session(
                 digit = key - ord("0")
                 if digit in classes:
                     active_label = digit
+            elif key in (ord("a"), ord("b")):
+                idx = 10 + (key - ord("a"))
+                if idx in classes:
+                    active_label = idx
 
     cv2.destroyAllWindows()
 
