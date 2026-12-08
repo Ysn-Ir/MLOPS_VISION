@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestureOps Studio</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .badge { padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--accent); font-size: 0.85rem; }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; max-width: 1320px; margin: 0 auto; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px 0; font-size: 1.05rem; color: var(--accent); }
+    .video-wrap { background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: none; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    input, select, button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem; }
+    button { cursor: pointer; font-weight: 600; transition: opacity 0.15s; }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: #0284c7; border-color: #0284c7; }
+    .btn-green { background: #16a34a; border-color: #16a34a; }
+    .btn-red { background: #dc2626; border-color: #dc2626; }
+    .btn-amber { background: #d97706; border-color: #d97706; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    .stat { background: #0f172a; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .stat .label { font-size: 0.75rem; color: var(--muted); }
+    .stat .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    pre { background: #0f172a; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; color: #cbd5e1; max-height: 180px; }
+    .msg { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GestureOps Studio — Real-Time Vision & Automated MLOps</h1>
+    <span id="modelBadge" class="badge">Loading model...</span>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1. Live Camera & Real-Time Recognition</h2>
+        <div class="video-wrap">
+          <img id="videoFeed" alt="Live Webcam Feed" />
+          <span id="videoPlaceholder" style="color: var(--muted);">Camera stopped — click Start Camera</span>
+        </div>
+        <div class="row">
+          <label>Camera Index:
+            <select id="cameraIdx">
+              <option value="0">0 (Default)</option>
+              <option value="1">1 (Secondary)</option>
+            </select>
+          </label>
+          <button class="btn-primary" onclick="startCamera()">Start Camera</button>
+          <button class="btn-red" onclick="stopCamera()">Stop Camera</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Predicted Gesture</div><div id="statGesture" class="val">NO_HAND</div></div>
+          <div class="stat"><div class="label">Confidence / FPS</div><div id="statConf" class="val">0% | 0 FPS</div></div>
+          <div class="stat"><div class="label">Dispatched Action</div><div id="statAction" class="val">None</div></div>
+          <div class="stat"><div class="label">Recording Status</div><div id="statRec" class="val">Idle</div></div>
+        </div>
+        <div id="cameraError" class="msg" style="color: var(--red);"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>2. Collect Samples & Add New Gesture Class</h2>
+        <div class="row">
+          <select id="classSelect" style="flex: 1;"></select>
+          <button class="btn-green" onclick="startRecording()">Record</button>
+          <button class="btn-red" onclick="stopRecording()">Pause</button>
+        </div>
+        <hr style="border-color: var(--border); margin: 14px 0;" />
+        <div class="row">
+          <input id="newClassName" placeholder="New gesture (e.g. WAVE)" style="flex: 1;" />
+          <input id="newClassAction" placeholder="Action (e.g. Greet)" style="flex: 1;" />
+          <button class="btn-amber" onclick="addClass()">Add Class</button>
+        </div>
+        <div id="classMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. Automated MLOps Retrain & Hot-Reload</h2>
+        <p class="msg" style="margin-top: 0;">Runs Validation → Session/Block Split → EXP-001..004 → MLflow Registry → Promotion Gate → Live Model Hot-Reload.</p>
+        <div class="row">
+          <button class="btn-primary" onclick="triggerRetrain()">Run Automated Retrain</button>
+          <span id="pipelineState" class="badge">idle</span>
+        </div>
+        <pre id="pipelineOutput">No retrain run triggered in this session yet.</pre>
+      </div>
+
+      <div class="card">
+        <h2>4. Serving & Drift Monitoring</h2>
+        <div class="row">
+          <button onclick="refreshMonitoring()">Refresh Drift & Metrics</button>
+        </div>
+        <pre id="monitorOutput">Click "Refresh Drift & Metrics" to inspect live drift.</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadClasses() {
+      const res = await fetch('/classes');
+      const data = await res.json();
+      const sel = document.getElementById('classSelect');
+      sel.innerHTML = '';
+      for (const [id, name] of Object.entries(data.classes)) {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = `${id}: ${name} (${data.actions[name] || ''})`;
+        sel.appendChild(opt);
+      }
+    }
+
+    async function loadModelInfo() {
+      const badge = document.getElementById('modelBadge');
+      const res = await fetch('/model/info');
+      if (res.ok) {
+        const info = await res.json();
+        const f1 = info.test_metrics?.f1_macro ? ` | F1 ${(info.test_metrics.f1_macro * 100).toFixed(1)}%` : '';
+        badge.textContent = `Model: ${info.model_version} (${info.num_classes} classes${f1})`;
+      } else {
+        badge.textContent = 'No model loaded';
+      }
+    }
+
+    async function startCamera() {
+      const idx = parseInt(document.getElementById('cameraIdx').value, 10);
+      await fetch('/camera/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ camera_index: idx })
+      });
+      const img = document.getElementById('videoFeed');
+      img.src = `/video_feed?t=${Date.now()}`;
+      img.style.display = 'block';
+      document.getElementById('videoPlaceholder').style.display = 'none';
+    }
+
+    async function stopCamera() {
+      await fetch('/camera/stop', { method: 'POST' });
+      const img = document.getElementById('videoFeed');
+      img.src = '';
+      img.style.display = 'none';
+      document.getElementById('videoPlaceholder').style.display = 'inline';
+    }
+
+    async function startRecording() {
+      const label = parseInt(document.getElementById('classSelect').value, 10);
+      const res = await fetch('/collect/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label })
+      });
+      const data = await res.json();
+      document.getElementById('classMsg').textContent = res.ok
+        ? `Recording class ${label} to ${data.recording_session_id}`
+        : (data.detail || 'Error starting recording');
+    }
+
+    async function stopRecording() {
+      const res = await fetch('/collect/stop', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('classMsg').textContent = `Paused recording. Total session samples: ${data.recorded_count}`;
+    }
+
+    async function addClass() {
+      const name = document.getElementById('newClassName').value.trim();
+      const action = document.getElementById('newClassAction').value.trim();
+      if (!name) return;
+      const res = await fetch('/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, action: action || name })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('classMsg').textContent = `Added class ${data.id}: ${data.name} -> ${data.action}. Now record samples and click Run Automated Retrain.`;
+        document.getElementById('newClassName').value = '';
+        document.getElementById('newClassAction').value = '';
+        await loadClasses();
+      } else {
+        document.getElementById('classMsg').textContent = data.detail || 'Error adding class';
+      }
+    }
+
+    async function triggerRetrain() {
+      const res = await fetch('/pipeline/retrain', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
+      pollPipeline();
+    }
+
+    async function pollPipeline() {
+      const res = await fetch('/pipeline/status');
+      const data = await res.json();
+      document.getElementById('pipelineState').textContent = data.state;
+      document.getElementById('pipelineOutput').textContent = JSON.stringify(data, null, 2);
+      if (data.state === 'completed') {
+        await loadModelInfo();
+      }
+    }
+
+    async function pollCameraStatus() {
+      const res = await fetch('/camera/status');
+      if (!res.ok) return;
+      const st = await res.json();
+      document.getElementById('statGesture').textContent = st.gesture;
+      document.getElementById('statConf').textContent = `${(st.confidence * 100).toFixed(0)}% | ${st.fps} FPS`;
+      document.getElementById('statAction').textContent = st.action;
+      document.getElementById('statRec').textContent = st.recording
+        ? `REC cls=${st.recording_label} (${st.recorded_count})`
+        : `Idle (${st.recorded_count} saved)`;
+      document.getElementById('cameraError').textContent = st.last_error || '';
+    }
+
+    async function refreshMonitoring() {
+      const [mRes, dRes] = await Promise.all([fetch('/metrics'), fetch('/monitoring/drift')]);
+      const payload = { metrics: await mRes.json(), drift: await dRes.json() };
+      document.getElementById('monitorOutput').textContent = JSON.stringify(payload, null, 2);
+    }
+
+    loadClasses();
+    loadModelInfo();
+    setInterval(pollCameraStatus, 400);
+    setInterval(pollPipeline, 3000);
+  </script>
+</body>
+</html>

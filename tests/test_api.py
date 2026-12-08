@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 import numpy as np
+import yaml
 
 from api.main import create_app
 from src.models.classifier import GestureMLP, save_checkpoint
@@ -10,6 +11,30 @@ from src.serving.inference import DEFAULT_CLASSES, GestureInferenceService
 
 
 def _build_test_client(tmp_path) -> TestClient:
+    cfg = {
+        "project": {"name": "GestureOps", "version": "0.1.0"},
+        "classes": {i: name for i, name in enumerate(DEFAULT_CLASSES)},
+        "actions": {name: name.title() for name in DEFAULT_CLASSES},
+        "camera": {"device_index": 0, "width": 640, "height": 480, "fps": 30, "flip_horizontal": True},
+        "mediapipe": {"model_path": "artifacts/hand_landmarker.task", "max_num_hands": 1, "min_detection_confidence": 0.7, "min_tracking_confidence": 0.5},
+        "paths": {
+            "raw_data_dir": str(tmp_path / "raw"),
+            "processed_data_dir": str(tmp_path / "processed"),
+            "metadata_dir": str(tmp_path / "metadata"),
+            "artifacts_dir": str(tmp_path / "artifacts"),
+        },
+        "serving": {"host": "127.0.0.1", "port": 8000, "confidence_threshold": 0.7, "smoothing_window": 5},
+    }
+    prm = {
+        "data": {"num_features": 63, "num_classes": len(DEFAULT_CLASSES), "train_ratio": 0.7, "val_ratio": 0.15, "test_ratio": 0.15, "random_seed": 42},
+        "preprocessing": {"translation_norm": True, "scale_norm": True, "rotation_norm": False},
+        "training": {"experiment_name": "test", "batch_size": 16, "epochs": 5, "learning_rate": 0.001, "hidden_dims": [32], "dropout": 0.0, "early_stopping_patience": 3, "random_seed": 42},
+    }
+    cfg_path = tmp_path / "config.yaml"
+    prm_path = tmp_path / "params.yaml"
+    yaml.safe_dump(cfg, open(cfg_path, "w"), sort_keys=False)
+    yaml.safe_dump(prm, open(prm_path, "w"), sort_keys=False)
+
     model = GestureMLP(input_dim=63, hidden_dims=(32,), num_classes=len(DEFAULT_CLASSES), dropout=0.0)
     ckpt_path = save_checkpoint(
         model,
@@ -20,12 +45,16 @@ def _build_test_client(tmp_path) -> TestClient:
         model_path=ckpt_path,
         logger=InferenceLogger(tmp_path / "inference_log.csv"),
     )
-    app = create_app(service=service)
+    app = create_app(service=service, config_path=cfg_path, params_path=prm_path)
     return TestClient(app)
 
 
-def test_health_endpoint(tmp_path):
+def test_studio_ui_and_health_endpoint(tmp_path):
     client = _build_test_client(tmp_path)
+    ui_resp = client.get("/")
+    assert ui_resp.status_code == 200
+    assert "GestureOps Studio" in ui_resp.text
+
     resp = client.get("/health")
     assert resp.status_code == 200
     body = resp.json()
@@ -58,7 +87,7 @@ def test_predict_rejects_invalid_payload_length(tmp_path):
     assert resp.status_code == 422
 
 
-def test_model_info_endpoint(tmp_path):
+def test_model_info_and_classes_endpoints(tmp_path):
     client = _build_test_client(tmp_path)
     resp = client.get("/model/info")
     assert resp.status_code == 200
@@ -66,3 +95,19 @@ def test_model_info_endpoint(tmp_path):
     assert body["input_dim"] == 63
     assert body["num_classes"] == len(DEFAULT_CLASSES)
     assert body["class_names"] == DEFAULT_CLASSES
+
+    add_resp = client.post("/classes", json={"name": "WAVE_HELLO", "action": "Greet"})
+    assert add_resp.status_code == 200
+    assert add_resp.json()["id"] == len(DEFAULT_CLASSES)
+    assert add_resp.json()["name"] == "WAVE_HELLO"
+
+
+def test_camera_and_pipeline_status_endpoints(tmp_path):
+    client = _build_test_client(tmp_path)
+    cam_resp = client.get("/camera/status")
+    assert cam_resp.status_code == 200
+    assert cam_resp.json()["running"] is False
+
+    pipe_resp = client.get("/pipeline/status")
+    assert pipe_resp.status_code == 200
+    assert pipe_resp.json()["state"] == "idle"

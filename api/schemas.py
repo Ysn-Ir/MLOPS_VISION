@@ -61,3 +61,64 @@ class MetricsResponse(BaseModel):
     total_requests: int
     avg_inference_time_ms: float
     prediction_counts: Dict[str, int]
+
+
+class CameraStartRequest(BaseModel):
+    """Request to start the server-side webcam capture stream."""
+
+    camera_index: Optional[int] = Field(default=None, ge=0)
+
+
+class CameraStatusResponse(BaseModel):
+    """Live webcam stream and recording status."""
+
+    running: bool
+    camera_index: int
+    gesture: str
+    confidence: float
+    action: str
+    fps: float
+    recording: bool
+    recording_label: int
+    recording_session_id: Optional[str] = None
+    recorded_count: int
+    last_error: Optional[str] = None
+
+
+class RecordStartRequest(BaseModel):
+    """Request to start recording labeled landmarks from the live camera stream."""
+
+    label: int = Field(..., ge=0)
+    session_id: Optional[str] = None
+
+
+class AddClassRequest(BaseModel):
+    """Request to register a new gesture class and action."""
+
+    name: str = Field(..., min_length=1, max_length=40)
+    action: str = Field(..., min_length=1, max_length=40)
+
+
+class AddClassResponse(BaseModel):
+    """Response confirming newly registered gesture class."""
+
+    id: int
+    name: str
+    action: str
+
+
+class ClassesResponse(BaseModel):
+    """Configured gesture classes and application actions."""
+
+    classes: Dict[int, str]
+    actions: Dict[str, str]
+
+
+class PipelineStatusResponse(BaseModel):
+    """Status of the automated MLOps retrain pipeline."""
+
+    state: str
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    last_result: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None

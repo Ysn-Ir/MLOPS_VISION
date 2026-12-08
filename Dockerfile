@@ -19,6 +19,7 @@ COPY src/data/__init__.py ./src/data/__init__.py
 COPY src/data/validate.py ./src/data/validate.py
 COPY src/models/__init__.py ./src/models/__init__.py
 COPY src/models/classifier.py ./src/models/classifier.py
+COPY src/pipelines/ ./src/pipelines/
 COPY src/monitoring/ ./src/monitoring/
 COPY src/serving/ ./src/serving/
 COPY configs/ ./configs/

@@ -22,11 +22,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import cv2
 import yaml
 
-from src.vision.camera import Camera
-from src.vision.hand_detector import HandDetector, draw_landmarks
 from src.vision.landmarks import NUM_LANDMARKS
 
 
@@ -57,6 +54,10 @@ def collect_session(
     camera_index: int | None = None,
 ) -> Path:
     """Run interactive webcam capture and write labeled raw landmarks to CSV."""
+    import cv2
+    from src.vision.camera import Camera
+    from src.vision.hand_detector import HandDetector, draw_landmarks
+
     with open(config_path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
 
