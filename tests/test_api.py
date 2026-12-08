@@ -117,6 +117,10 @@ def test_camera_and_pipeline_status_endpoints(tmp_path):
     assert ds_resp.json()["total_rows"] == 0
     assert len(ds_resp.json()["missing_classes"]) == len(DEFAULT_CLASSES)
 
+    drift_gate = client.post("/pipeline/retrain-if-drifted")
+    assert drift_gate.status_code == 200
+    assert drift_gate.json()["triggered"] is False
+
 
 def test_inference_service_hot_reload_updates_classes(tmp_path):
     m1 = GestureMLP(input_dim=63, hidden_dims=(16,), num_classes=2, dropout=0.0)

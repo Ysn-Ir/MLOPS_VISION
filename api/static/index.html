@@ -645,6 +645,7 @@
         </div>
       </div>
       <div class="header-badges">
+        <a href="http://127.0.0.1:5000" target="_blank" class="pill" style="text-decoration:none;">MLflow UI ↗</a>
         <span id="camBadge" class="pill"><span id="camDot" class="dot amber"></span><span id="camBadgeText">Camera Idle</span></span>
         <span id="modelBadge" class="pill accent">Loading model...</span>
       </div>
@@ -764,7 +765,12 @@
         <div class="card card-delay-3">
           <div class="card-header">
             <h2 class="card-title">Serving & Drift Telemetry</h2>
-            <button class="btn-ghost" style="padding: 5px 10px; font-size: 0.78rem;" onclick="refreshMonitoring()">↻ Refresh</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-ghost" style="padding: 5px 10px; font-size: 0.78rem;" onclick="refreshMonitoring()">↻ Refresh</button>
+              <button class="btn-primary" style="padding: 5px 10px; font-size: 0.78rem;" onclick="generateReport()">📊 Evidently Report</button>
+              <a href="/monitoring/report" target="_blank" class="pill" style="padding: 4px 10px; font-size: 0.76rem; text-decoration:none;">Open HTML ↗</a>
+              <button class="btn-amber" style="padding: 5px 10px; font-size: 0.78rem;" onclick="autoDriftRetrain()">Auto-Retrain on Drift</button>
+            </div>
           </div>
 
           <div class="telemetry-grid" style="margin-top: 0;">
@@ -1070,6 +1076,25 @@
       }
 
       document.getElementById("monitorOutput").textContent = JSON.stringify({ metrics, drift }, null, 2);
+    }
+
+    async function generateReport() {
+      showToast("Generating Evidently drift report...");
+      const res = await fetch("/monitoring/report", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        showToast("Evidently report ready — click Open HTML ↗");
+      } else {
+        showToast(data.detail || "Could not generate report");
+      }
+    }
+
+    async function autoDriftRetrain() {
+      const res = await fetch("/pipeline/retrain-if-drifted", { method: "POST" });
+      const data = await res.json();
+      document.getElementById("monitorOutput").textContent = JSON.stringify(data, null, 2);
+      showToast(data.triggered ? "Drift detected — automated retrain started!" : data.reason);
+      if (data.triggered) setTimeout(pollPipeline, 1200);
     }
 
     loadClassesAndDataset();

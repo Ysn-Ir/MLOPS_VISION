@@ -84,22 +84,24 @@ def generate_evidently_report(
 ) -> Path:
     """Generate an Evidently HTML drift report comparing current inference logs to training data."""
     try:
-        from evidently.metric_preset import DataDriftPreset
-        from evidently.report import Report
+        from evidently import Report
+        from evidently.presets import DataDriftPreset
     except ImportError as exc:
         raise ImportError(
             "Evidently is not installed. Run `pip install evidently` to generate HTML drift reports."
         ) from exc
 
-    ref_df = pd.read_csv(reference_csv)[FEATURE_COLUMNS]
-    cur_df = pd.read_csv(current_csv)[FEATURE_COLUMNS]
+    # Skip wrist origin (x0, y0, z0) since translation normalization sets them identically to 0.0.
+    active_cols = FEATURE_COLUMNS[3:]
+    ref_df = pd.read_csv(reference_csv)[active_cols]
+    cur_df = pd.read_csv(current_csv)[active_cols]
 
-    report = Report(metrics=[DataDriftPreset()])
-    report.run(reference_data=ref_df, current_data=cur_df)
+    report = Report([DataDriftPreset()])
+    snapshot = report.run(cur_df, ref_df)
 
     out_path = Path(output_html)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    report.save_html(str(out_path))
+    snapshot.save_html(str(out_path))
     return out_path
 
 

@@ -28,7 +28,11 @@ from api.schemas import (
     RecordStartRequest,
 )
 from src.data.validate import load_raw_csvs
-from src.monitoring.monitor import InferenceLogger, compute_basic_drift_summary
+from src.monitoring.monitor import (
+    InferenceLogger,
+    compute_basic_drift_summary,
+    generate_evidently_report,
+)
 from src.pipelines.retrain import PipelineManager, register_gesture_class
 from src.serving.camera_service import CameraStreamService
 from src.serving.inference import GestureInferenceService
@@ -221,6 +225,57 @@ def create_app(
         if len(cur_df) == 0:
             return {"status": "no_inference_events_logged"}
         return compute_basic_drift_summary(ref_df, cur_df)
+
+    @app.post("/monitoring/report")
+    def build_monitoring_report() -> Dict[str, Any]:
+        with open(app.state.config_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        train_csv = Path(cfg["paths"]["processed_data_dir"]) / "train.csv"
+        report_path = Path(cfg["paths"]["artifacts_dir"]) / "drift_report.html"
+        log_csv = Path(log_path)
+        if not train_csv.exists() or not log_csv.exists():
+            raise HTTPException(
+                status_code=400,
+                detail="Both data/processed/train.csv and artifacts/inference_log.csv are required.",
+            )
+        out = generate_evidently_report(train_csv, log_csv, report_path)
+        return {"status": "generated", "report_url": "/monitoring/report", "path": str(out)}
+
+    @app.get("/monitoring/report", include_in_schema=False)
+    def view_monitoring_report() -> FileResponse:
+        with open(app.state.config_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        report_path = Path(cfg["paths"]["artifacts_dir"]) / "drift_report.html"
+        if not report_path.exists():
+            raise HTTPException(status_code=404, detail="Drift report not generated yet. Call POST /monitoring/report.")
+        return FileResponse(report_path)
+
+    @app.post("/pipeline/retrain-if-drifted")
+    def retrain_if_drifted(
+        max_drifted_features: int = 5,
+        min_avg_confidence: float = 0.70,
+    ) -> Dict[str, Any]:
+        drift = monitoring_drift()
+        if drift.get("status") in ("waiting_for_data", "no_inference_events_logged"):
+            return {"triggered": False, "reason": drift["status"], "drift": drift}
+
+        drifted_count = int(drift.get("drifted_feature_count", 0))
+        avg_conf = float(drift.get("avg_confidence", 1.0))
+        should_retrain = drifted_count >= max_drifted_features or avg_conf < min_avg_confidence
+        if not should_retrain:
+            return {
+                "triggered": False,
+                "reason": f"Healthy (drifted={drifted_count} < {max_drifted_features}, avg_conf={avg_conf:.3f} >= {min_avg_confidence})",
+                "drift": drift,
+            }
+        started = app.state.pipeline_manager.trigger_retrain()
+        return {
+            "triggered": True,
+            "started": started,
+            "reason": f"Drift threshold exceeded (drifted={drifted_count}, avg_conf={avg_conf:.3f})",
+            "drift": drift,
+            "pipeline_status": app.state.pipeline_manager.get_status(),
+        }
 
     return app
 
