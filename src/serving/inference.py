@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import torch
 
 from src.models.classifier import GestureMLP, load_checkpoint
+from src.monitoring.monitor import InferenceLogger
 from src.vision.landmarks import NUM_FEATURES, normalize_landmarks, validate_landmarks
 
 DEFAULT_CLASSES: List[str] = [
@@ -34,9 +35,11 @@ class GestureInferenceService:
         self,
         model_path: str | Path = "artifacts/best_model.pt",
         device: str = "cpu",
+        logger: Optional[InferenceLogger] = None,
     ) -> None:
         self.model_path = Path(model_path)
         self.device = device
+        self.logger = logger
         self.model: Optional[GestureMLP] = None
         self.metadata: Dict[str, Any] = {}
         self.class_names: List[str] = list(DEFAULT_CLASSES)
@@ -94,6 +97,14 @@ class GestureInferenceService:
         self.total_requests += 1
         self.total_latency_ms += elapsed_ms
         self.prediction_counts[gesture] = self.prediction_counts.get(gesture, 0) + 1
+
+        if self.logger is not None:
+            self.logger.log(
+                features=features.tolist(),
+                predicted_gesture=gesture,
+                confidence=confidence,
+                inference_time_ms=round(elapsed_ms, 3),
+            )
 
         return {
             "gesture": gesture,

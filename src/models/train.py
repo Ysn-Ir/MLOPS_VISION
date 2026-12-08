@@ -230,6 +230,20 @@ def run_experiment_suite(config_path: str = "configs/config.yaml", params_path: 
     best_dst = artifacts_dir / "best_model.pt"
     best_dst.write_bytes(best_src.read_bytes())
     print(f"Best model: {best['run_name']} -> copied to {best_dst}")
+
+    try:
+        client = mlflow.MlflowClient()
+        model_uri = f"runs:/{best['run_id']}/gesture_classifier"
+        reg = mlflow.register_model(model_uri=model_uri, name="GestureOpsClassifier")
+        client.set_registered_model_alias(
+            name="GestureOpsClassifier",
+            alias="champion",
+            version=reg.version,
+        )
+        print(f"Registered GestureOpsClassifier v{reg.version} with alias 'champion'")
+    except Exception as exc:
+        print(f"Warning: could not register model in MLflow Registry: {exc}")
+
     return results
 
 

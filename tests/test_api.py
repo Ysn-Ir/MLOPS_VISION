@@ -5,6 +5,7 @@ import numpy as np
 
 from api.main import create_app
 from src.models.classifier import GestureMLP, save_checkpoint
+from src.monitoring.monitor import InferenceLogger
 from src.serving.inference import DEFAULT_CLASSES, GestureInferenceService
 
 
@@ -15,7 +16,10 @@ def _build_test_client(tmp_path) -> TestClient:
         tmp_path / "best_model.pt",
         metadata={"run_name": "test-v1", "class_names": DEFAULT_CLASSES},
     )
-    service = GestureInferenceService(model_path=ckpt_path)
+    service = GestureInferenceService(
+        model_path=ckpt_path,
+        logger=InferenceLogger(tmp_path / "inference_log.csv"),
+    )
     app = create_app(service=service)
     return TestClient(app)
 
@@ -45,6 +49,7 @@ def test_predict_valid_landmarks_and_metrics(tmp_path):
     metrics_resp = client.get("/metrics")
     assert metrics_resp.status_code == 200
     assert metrics_resp.json()["total_requests"] == 1
+    assert (tmp_path / "inference_log.csv").exists()
 
 
 def test_predict_rejects_invalid_payload_length(tmp_path):

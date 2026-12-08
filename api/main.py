@@ -14,13 +14,18 @@ from api.schemas import (
     PredictRequest,
     PredictResponse,
 )
+from src.monitoring.monitor import InferenceLogger
 from src.serving.inference import GestureInferenceService
 
 
 def create_app(service: Optional[GestureInferenceService] = None) -> FastAPI:
     """Create and configure the GestureOps FastAPI application."""
     model_path = os.getenv("GESTUREOPS_MODEL_PATH", "artifacts/best_model.pt")
-    inference_service = service or GestureInferenceService(model_path=model_path)
+    log_path = os.getenv("GESTUREOPS_INFERENCE_LOG", "artifacts/inference_log.csv")
+    inference_service = service or GestureInferenceService(
+        model_path=model_path,
+        logger=InferenceLogger(log_path=log_path),
+    )
 
     app = FastAPI(
         title="GestureOps Inference API",
