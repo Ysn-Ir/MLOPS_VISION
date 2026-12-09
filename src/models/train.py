@@ -28,6 +28,32 @@ EXPERIMENTS: List[Dict[str, Any]] = [
     {"name": "EXP-004", "hidden_dims": [128, 64], "dropout": 0.2, "learning_rate": 0.0005},
 ]
 
+DEFAULT_SELECTION: Dict[str, Any] = {
+    "primary_metric": "f1_macro",
+    "tie_breaker": "accuracy",
+    "latency_penalty": 0.0,
+}
+
+
+def selection_score(result: Dict[str, Any], selection: Optional[Dict[str, Any]] = None) -> float:
+    """Rank a run by the configured primary metric, tie-breaker, and latency penalty."""
+    policy = {**DEFAULT_SELECTION, **(selection or {})}
+    metrics = result.get("test_metrics", {})
+    primary = float(metrics.get(policy["primary_metric"], 0.0))
+    tie_breaker = float(metrics.get(policy["tie_breaker"], 0.0))
+    latency_ms = float(metrics.get("inference_latency_ms", 0.0))
+    return primary + 1e-4 * tie_breaker - float(policy["latency_penalty"]) * latency_ms
+
+
+def select_best_result(
+    results: Sequence[Dict[str, Any]],
+    selection: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Return the highest-scoring experiment according to the selection policy."""
+    if not results:
+        raise ValueError("No experiment results to select from.")
+    return max(results, key=lambda result: selection_score(result, selection))
+
 
 def load_split_csv(csv_path: str | Path) -> Tuple[np.ndarray, np.ndarray]:
     """Load normalized feature matrix X and integer labels y from a processed CSV."""
@@ -220,6 +246,7 @@ def run_experiment_suite(config_path: str = "configs/config.yaml", params_path: 
     classes = config["classes"]
     class_names = [classes[i] for i in sorted(classes.keys())]
     train_cfg = params["training"]
+    selection = train_cfg.get("selection", {})
 
     results: List[Dict[str, Any]] = []
     for exp in EXPERIMENTS:
@@ -239,14 +266,16 @@ def run_experiment_suite(config_path: str = "configs/config.yaml", params_path: 
             run_name=exp["name"],
             artifacts_dir=artifacts_dir,
         )
+        res["selection_score"] = selection_score(res, selection)
         results.append(res)
         print(
             f"[{res['run_name']}] acc={res['test_metrics']['accuracy']:.4f} "
             f"f1={res['test_metrics']['f1_macro']:.4f} "
-            f"lat={res['test_metrics']['inference_latency_ms']:.3f}ms"
+            f"lat={res['test_metrics']['inference_latency_ms']:.3f}ms "
+            f"score={res['selection_score']:.5f}"
         )
 
-    best = max(results, key=lambda r: r["test_metrics"]["f1_macro"])
+    best = select_best_result(results, selection)
     best_src = Path(best["checkpoint_path"])
     best_dst = artifacts_dir / "best_model.pt"
     best_dst.write_bytes(best_src.read_bytes())

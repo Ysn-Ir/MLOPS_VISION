@@ -17,7 +17,7 @@
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "install", "import", "data", "train", "pipeline", "serve", "mlflow", "docker", "test", "status")]
+    [ValidateSet("help", "install", "bootstrap", "import", "data", "train", "pipeline", "pull", "push", "serve", "mlflow", "monitor", "docker", "test", "status")]
     [string]$Task = "help"
 )
 
@@ -33,12 +33,23 @@ function Write-Step([string]$Message) {
 switch ($Task) {
     "install" {
         Write-Step "Installing Python dependencies"
-        python -m pip install -r requirements.txt
+        python -m pip install -r requirements.txt -c constraints.txt
     }
 
     "import" {
         Write-Step "Importing HaGRID bootstrap dataset into data/raw"
         python -m src.data.import_hagrid
+    }
+
+    "bootstrap" {
+        Write-Step "Bootstrapping a fresh checkout (HaGRID import -> DVC pipeline)"
+        if ($env:GESTUREOPS_DVC_REMOTE) {
+            Write-Step "Configuring DVC remote from GESTUREOPS_DVC_REMOTE"
+            python -m dvc remote add -d -f local_remote $env:GESTUREOPS_DVC_REMOTE
+        }
+        python -m src.data.import_hagrid
+        python -m dvc repro
+        python -m dvc push
     }
 
     "data" {
@@ -55,13 +66,34 @@ switch ($Task) {
 
     "pipeline" {
         Write-Step "Running the reproducible DVC pipeline (validate -> preprocess -> train)"
+        if ($env:GESTUREOPS_DVC_REMOTE) {
+            Write-Step "Configuring DVC remote from GESTUREOPS_DVC_REMOTE"
+            python -m dvc remote add -d -f local_remote $env:GESTUREOPS_DVC_REMOTE
+        }
         python -m dvc repro
-        Write-Step "Pushing DVC-tracked data to the local remote"
+        Write-Step "Pushing DVC-tracked data and model to the configured remote"
         python -m dvc push
+    }
+
+    "pull" {
+        Write-Step "Pulling DVC-tracked data and model from the configured remote"
+        python -m dvc pull
+    }
+
+    "push" {
+        Write-Step "Pushing DVC-tracked data and model to the configured remote"
+        python -m dvc push
+    }
+
+    "monitor" {
+        Write-Step "Starting the scheduled drift monitor (auto-retrain enabled)"
+        if (-not $env:GESTUREOPS_DRIFT_INTERVAL_SECONDS) { $env:GESTUREOPS_DRIFT_INTERVAL_SECONDS = "60" }
+        python -m src.monitoring.scheduler --interval $env:GESTUREOPS_DRIFT_INTERVAL_SECONDS --auto-retrain
     }
 
     "serve" {
         Write-Step "Starting FastAPI Studio on http://127.0.0.1:8000"
+        if (-not $env:GESTUREOPS_DRIFT_INTERVAL_SECONDS) { $env:GESTUREOPS_DRIFT_INTERVAL_SECONDS = "60" }
         python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
     }
 
@@ -99,11 +131,15 @@ GestureOps task runner
 
 Usage: .\tasks.ps1 <task>
 
-  install    pip install -r requirements.txt
+  install    pip install -r requirements.txt -c constraints.txt
   import     Import the HaGRID bootstrap landmark dataset
+  bootstrap  Fresh checkout: import -> dvc repro -> dvc push
   data       validate raw CSVs, then preprocess + session-aware split
   train      Train EXP-001..EXP-004 with MLflow tracking
   pipeline   Reproducible DVC pipeline (validate -> preprocess -> train) + dvc push
+  pull       Restore DVC-tracked data/model from the remote
+  push       Publish DVC-tracked data/model to the remote
+  monitor    Run the scheduled drift monitor with auto-retrain
   serve      Start the FastAPI Studio/inference server on :8000
   mlflow     Start the MLflow tracking UI on :5000
   docker     docker compose up --build

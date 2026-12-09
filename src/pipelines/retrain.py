@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import threading
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -69,7 +73,7 @@ def run_retrain_pipeline(
     """Run automated validate -> preprocess -> train -> promotion gate -> reload."""
     from src.data.preprocess import preprocess_dataset
     from src.data.validate import load_raw_csvs, validate_dataframe
-    from src.models.train import EXPERIMENTS, register_champion_in_mlflow, train_single_run
+    from src.models.train import EXPERIMENTS, register_champion_in_mlflow, select_best_result, selection_score, train_single_run
 
     with open(config_path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
@@ -117,6 +121,7 @@ def run_retrain_pipeline(
 
     # 3. Train EXP-001 .. EXP-004 and select candidate winner
     train_cfg = params["training"]
+    selection = train_cfg.get("selection", {})
     results = []
     for exp in EXPERIMENTS:
         res = train_single_run(
@@ -136,9 +141,10 @@ def run_retrain_pipeline(
             artifacts_dir=artifacts_dir,
             tracking_uri=tracking_uri,
         )
+        res["selection_score"] = selection_score(res, selection)
         results.append(res)
 
-    best = max(results, key=lambda r: r["test_metrics"]["f1_macro"])
+    best = select_best_result(results, selection)
     new_f1 = float(best["test_metrics"]["f1_macro"])
     new_num_classes = len(class_names)
 
@@ -176,6 +182,7 @@ def run_retrain_pipeline(
         "num_classes": new_num_classes,
         "class_names": class_names,
         "test_metrics": best["test_metrics"],
+        "selection": selection,
         "dataset_rows": meta["total_rows"],
     }
 
@@ -189,11 +196,13 @@ class PipelineManager:
         params_path: str | Path = "params.yaml",
         on_model_promoted: Optional[Callable[[Path], None]] = None,
         tracking_uri: str = "sqlite:///mlflow.db",
+        on_status_change: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> None:
         self.config_path = Path(config_path)
         self.params_path = Path(params_path)
         self.on_model_promoted = on_model_promoted
         self.tracking_uri = tracking_uri
+        self.on_status_change = on_status_change
         self._lock = threading.Lock()
         self._status: Dict[str, Any] = {
             "state": "idle",
@@ -202,6 +211,14 @@ class PipelineManager:
             "last_result": None,
             "error": None,
         }
+
+    def _notify_status_change(self) -> None:
+        if self.on_status_change is None:
+            return
+        try:
+            self.on_status_change(self.get_status())
+        except Exception:
+            pass
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
@@ -220,6 +237,7 @@ class PipelineManager:
                 "error": None,
             }
 
+        self._notify_status_change()
         thread = threading.Thread(target=self._run_worker, daemon=True)
         thread.start()
         return True
@@ -241,6 +259,8 @@ class PipelineManager:
                 self._status["state"] = "failed"
                 self._status["finished_at"] = datetime.now(timezone.utc).isoformat()
                 self._status["error"] = str(exc)
+        finally:
+            self._notify_status_change()
 
 
 def main() -> None:

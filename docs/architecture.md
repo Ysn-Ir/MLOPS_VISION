@@ -93,6 +93,9 @@ Triggering `POST /pipeline/retrain` (or clicking **Run Automated Retrain** in Ge
 | `POST /predict` | Classify a 63-D landmark vector |
 | `GET /model/info` | Deployed model version, classes, and test metrics |
 | `GET /metrics` | Request count, avg latency, per-class prediction counts |
+| `GET /metrics/prometheus` | Prometheus exposition format (latency histogram, drift/retrain gauges) |
+| `GET /experiments` | Ranked local experiment checkpoints + champion + selection policy |
+| `POST /pipeline/promote/{run_name}` | Atomically promote a chosen checkpoint to `best_model.pt` |
 | `GET /classes` / `POST /classes` | List configured gestures or register a new class dynamically |
 | `GET /datasets/summary` | Per-class sample counts in `data/raw/` and missing-class alerts |
 | `POST /camera/start` / `stop` / `GET /camera/status` | Control server webcam capture & switch camera index |
@@ -100,6 +103,8 @@ Triggering `POST /pipeline/retrain` (or clicking **Run Automated Retrain** in Ge
 | `POST /collect/start` / `stop` | Record labeled landmarks from the live stream |
 | `POST /pipeline/retrain` / `GET /pipeline/status` | Trigger and monitor automated retraining |
 | `POST /pipeline/retrain-if-drifted` | Trigger retraining automatically when drift or confidence thresholds fail |
+| `GET /monitoring/status` | Scheduler/pipeline state, last drift result, thresholds |
+| `POST /monitoring/auto-retrain?enabled=...` | Toggle scheduled automatic retraining at runtime |
 | `GET /monitoring/drift` | Feature mean-shift & confidence drift summary |
 | `POST /monitoring/report` / `GET /monitoring/report` | Generate and view the Evidently HTML `DataDriftPreset` report |
 
@@ -109,12 +114,14 @@ Triggering `POST /pipeline/retrain` (or clicking **Run Automated Retrain** in Ge
 
 ### 8.1 Docker Compose stack
 
-`docker compose up --build` starts two services:
+`docker compose up --build` starts four services:
 
 | Service | Image | Purpose |
 |---|---|---|
 | `api` | built from `Dockerfile` | FastAPI Studio, `/predict`, `/collect/*`, `/pipeline/*`, monitoring |
 | `mlflow` | `ghcr.io/mlflow/mlflow:v3.18.0` | Tracking server + model registry with proxied artifacts |
+| `prometheus` | `prom/prometheus:v2.55.1` | Scrapes `/metrics/prometheus` and evaluates alert rules |
+| `grafana` | `grafana/grafana:11.3.0` | Provisioned datasource + GestureOps dashboard |
 
 The API image intentionally includes the **full lifecycle**, not just inference: PyTorch (CPU),
 scikit-learn, MLflow, matplotlib, and Evidently. That means `POST /pipeline/retrain` can validate,
@@ -127,6 +134,17 @@ Because data is versioned with DVC rather than Git, Compose mounts:
 
 `GESTUREOPS_TRACKING_URI=http://mlflow:5000` routes container retraining runs to the Compose MLflow
 server. When the variable is unset (host CLI usage), it falls back to `sqlite:///mlflow.db`.
+
+Compose also enables the automation loop and exposes the monitoring stack:
+
+```yaml
+GESTUREOPS_DRIFT_INTERVAL_SECONDS: 60
+GESTUREOPS_AUTO_RETRAIN: "true"
+GESTUREOPS_RETRAIN_COOLDOWN_SECONDS: 3600
+```
+
+Prometheus (`:9090`) scrapes the API every 15 s and loads `monitoring/alert_rules.yml`; Grafana
+(`:3000`) is provisioned from `monitoring/grafana/` with the **GestureOps Serving & MLOps** dashboard.
 
 > Webcam access is host-only. The container serves `/predict`, retraining, and monitoring; use the
 > local `uvicorn` workflow for `/video_feed` and `/collect/*` unless you pass a device into Docker.
@@ -142,14 +160,28 @@ processed splits + train.py       -> train      -> artifacts/best_model.pt
 ```
 
 `dvc repro` reruns only the stages whose dependencies or `params.yaml` values changed, and
-`dvc push` publishes the versioned data to the configured remote.
+`dvc push` publishes the versioned data/model to the configured remote.
+
+The committed remote is the gitignored `.dvc_storage/` folder at the repo root. For a shared
+folder or a second machine, set `GESTUREOPS_DVC_REMOTE` and run `tasks.ps1 pipeline` / `tasks.ps1 pull`;
+the task runner reconfigures the DVC remote before pulling or pushing. `dvc.lock` is committed so a
+fresh clone can verify which data and hyperparameters produced the champion; it is refreshed with
+`dvc repro` after collecting new sessions.
+
+`constraints.txt` pins the exact tested versions and is applied with
+`pip install -r requirements.txt -c constraints.txt` in CI and `tasks.ps1 install`.
 
 ### 8.3 CI/CD (`.github/workflows/ci.yml`)
 
-Every push/PR to `main`/`master` runs two jobs:
+Every push/PR to `main`/`master` runs three jobs:
 
-1. **test** — installs the full requirements set on Ubuntu, then runs `pytest -v`.
-2. **docker** — builds the production image and smoke-tests `from api.main import app`.
+1. **test** — installs CPU PyTorch + pinned requirements on Ubuntu, then runs `pytest -v`.
+2. **security** — non-blocking `pip-audit` scan of the dependency set.
+3. **docker** — builds the production image, generates a deterministic checkpoint inside the image,
+   starts the container, and smoke-tests `/health`, `/model/info`, `/predict`, and `/metrics/prometheus`.
+
+`publish.yml` builds and pushes multi-tag images to GHCR on `main`, `v*` tags, or manual dispatch,
+with SBOM/provenance and a Trivy vulnerability scan; Dependabot keeps pip, Actions, and Docker current.
 
 A newly trained model is never promoted implicitly: the promotion gate in `retrain.py` must pass
 (macro-F1 within 0.005 of the champion, or ≥ 0.70 when the class set expands) before the checkpoint
@@ -164,4 +196,28 @@ and MLflow `champion` alias are updated.
 3. Trigger the retraining pipeline when `drifted_feature_count` or confidence crosses the configured thresholds.
 
 This closes the loop: **collect → validate → train → evaluate → register → deploy → monitor → retrain**.
+
+### 8.5 Scheduled monitoring and automatic retraining
+
+`src/monitoring/scheduler.py` wraps the same drift computation in a `DriftMonitor` that can run in a
+background thread (started from the FastAPI lifespan) or from the CLI
+(`python -m src.monitoring.scheduler --interval 60 --auto-retrain`). Every check:
+
+1. Loads `data/processed/train.csv` as the reference and `artifacts/inference_log.csv` as current data.
+2. Computes per-feature mean shift and average confidence via `compute_basic_drift_summary`.
+3. Records Prometheus gauges/counters through the app-local `ServingMetrics` registry.
+4. When drift/confidence thresholds are exceeded, auto-retrain is enabled, the pipeline is idle, and
+   the cooldown has elapsed, calls `PipelineManager.trigger_retrain()`.
+
+The cooldown, pipeline-state guard, and runtime toggle (`POST /monitoring/auto-retrain`) prevent
+retrain storms. Alerts fire on API down, model-not-loaded, high p95 latency, prediction errors,
+feature drift, low confidence, failed retraining, and stuck retraining.
+
+### 8.6 Model selection and manual promotion
+
+All training entry points share the policy in `params.yaml` (`primary_metric`, `tie_breaker`,
+`latency_penalty`). `src/pipelines/promote.py` reads `artifacts/EXP-00X.pt` checkpoints, exposes a
+ranked leaderboard via `GET /experiments`, and promotes a chosen run by atomically replacing
+`artifacts/best_model.pt`, updating MLflow, and hot-reloading the service. Promotion validates that
+the checkpoint's class list matches `configs/config.yaml` and rejects path-traversal run names.
 

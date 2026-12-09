@@ -9,13 +9,13 @@ stages:
       size: 857
     - path: data/raw
       hash: md5
-      md5: f3482ec6e10f1a6faf03fd7fe605ad4b.dir
-      size: 10092786
-      nfiles: 9
+      md5: 3320b436759b7ec48286b9065419ea54.dir
+      size: 10092306
+      nfiles: 7
     - path: src/data/validate.py
       hash: md5
-      md5: 713734eb9994d3ffd4fceb729db12833
-      size: 4543
+      md5: 62a9ee442b834a717cf741d7bcaa9859
+      size: 5264
   preprocess:
     cmd: python -m src.data.preprocess
     deps:
@@ -25,9 +25,9 @@ stages:
       size: 857
     - path: data/raw
       hash: md5
-      md5: f3482ec6e10f1a6faf03fd7fe605ad4b.dir
-      size: 10092786
-      nfiles: 9
+      md5: 3320b436759b7ec48286b9065419ea54.dir
+      size: 10092306
+      nfiles: 7
     - path: src/data/preprocess.py
       hash: md5
       md5: 1daae4edc49ebd6f04a60eaeb5b2979d
@@ -95,8 +95,8 @@ stages:
       size: 3772
     - path: src/models/train.py
       hash: md5
-      md5: ef0455507b0455da14200ae441e3cfb2
-      size: 10926
+      md5: d2b56c870c825de690aab0ae3cccecc4
+      size: 12158
     params:
       params.yaml:
         training:
@@ -110,8 +110,12 @@ stages:
           dropout: 0.25
           early_stopping_patience: 12
           random_seed: 42
+          selection:
+            primary_metric: f1_macro
+            tie_breaker: accuracy
+            latency_penalty: 0.0
     outs:
     - path: artifacts/best_model.pt
       hash: md5
-      md5: 5e88603c0ea307bd4a184e1734cd803d
+      md5: b0c44af28b5099fad46250c6b8ea3fb3
       size: 92280

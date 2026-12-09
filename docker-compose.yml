@@ -11,6 +11,12 @@ services:
       - GESTUREOPS_INFERENCE_LOG=/app/artifacts/inference_log.csv
       # Log retraining runs to the MLflow server below (falls back to local sqlite when unset)
       - GESTUREOPS_TRACKING_URI=http://mlflow:5000
+      # Scheduled drift monitoring + automatic retraining (cooldown prevents retrain storms)
+      - GESTUREOPS_DRIFT_INTERVAL_SECONDS=60
+      - GESTUREOPS_AUTO_RETRAIN=true
+      - GESTUREOPS_MAX_DRIFTED_FEATURES=5
+      - GESTUREOPS_MIN_AVG_CONFIDENCE=0.70
+      - GESTUREOPS_RETRAIN_COOLDOWN_SECONDS=3600
     volumes:
       # Data is DVC-versioned, so mount it instead of baking it into the image.
       - ./data:/app/data
@@ -36,5 +42,41 @@ services:
       - mlflow_data:/mlflow
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: gestureops-prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: gestureops-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   mlflow_data:
+  prometheus_data:
+  grafana_data:

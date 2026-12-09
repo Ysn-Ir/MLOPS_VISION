@@ -95,12 +95,31 @@ def validate_dataframe(
 
 
 def load_raw_csvs(raw_dir: str | Path) -> pd.DataFrame:
-    """Load and concatenate all CSV files in raw_dir."""
+    """Load and concatenate all non-empty CSV files in raw_dir.
+
+    Recording a session but stopping before any hand is detected leaves a
+    header-only CSV. Concatenating those empty frames triggers a pandas
+    FutureWarning (and contributes no data), so they are skipped explicitly.
+    All-NA columns are dropped per-frame before concatenation to keep pandas'
+    historical dtype inference without the deprecation warning.
+    """
     raw_path = Path(raw_dir)
     csv_files = sorted(raw_path.glob("*.csv"))
     if not csv_files:
         raise FileNotFoundError(f"No CSV files found in {raw_path}")
-    frames = [pd.read_csv(p) for p in csv_files]
+
+    frames = []
+    for path in csv_files:
+        try:
+            frame = pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            continue
+        if frame.empty or frame.dropna(how="all").empty:
+            continue
+        frames.append(frame.dropna(axis=1, how="all"))
+
+    if not frames:
+        raise FileNotFoundError(f"No non-empty CSV files found in {raw_path}")
     return pd.concat(frames, ignore_index=True)
 
 

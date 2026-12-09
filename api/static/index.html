@@ -573,6 +573,44 @@
       transition: width 0.4s ease;
     }
 
+    /* Experiment leaderboard */
+    .exp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .exp-table th {
+      text-align: left;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .exp-table td {
+      padding: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      white-space: nowrap;
+    }
+    .exp-table tr.champion td {
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .badge-champion {
+      color: #a7f3d0;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .btn-mini {
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      border-radius: 8px;
+    }
+
     details {
       margin-top: 10px;
     }
@@ -646,6 +684,8 @@
       </div>
       <div class="header-badges">
         <a href="http://127.0.0.1:5000" target="_blank" class="pill" style="text-decoration:none;">MLflow UI ↗</a>
+        <a href="http://127.0.0.1:9090" target="_blank" class="pill" style="text-decoration:none;">Prometheus ↗</a>
+        <a href="http://127.0.0.1:3000" target="_blank" class="pill" style="text-decoration:none;">Grafana ↗</a>
         <span id="camBadge" class="pill"><span id="camDot" class="dot amber"></span><span id="camBadgeText">Camera Idle</span></span>
         <span id="modelBadge" class="pill accent">Loading model...</span>
       </div>
@@ -762,6 +802,35 @@
           </details>
         </div>
 
+        <div class="card card-delay-2">
+          <div class="card-header">
+            <h2 class="card-title">Champion & Experiment Selection</h2>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span id="selectionPolicy" class="card-sub">—</span>
+              <button class="btn-ghost btn-mini" onclick="loadExperiments()">↻ Refresh</button>
+            </div>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="exp-table">
+              <thead>
+                <tr>
+                  <th>Run</th>
+                  <th>Macro F1</th>
+                  <th>Accuracy</th>
+                  <th>Latency</th>
+                  <th>Classes</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="experimentsBody">
+                <tr><td colspan="6" style="color:var(--muted);">Loading experiments...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="experimentMsg" style="margin-top:8px; font-size:0.8rem; color:var(--muted);"></div>
+        </div>
+
         <div class="card card-delay-3">
           <div class="card-header">
             <h2 class="card-title">Serving & Drift Telemetry</h2>
@@ -771,6 +840,14 @@
               <a href="/monitoring/report" target="_blank" class="pill" style="padding: 4px 10px; font-size: 0.76rem; text-decoration:none;">Open HTML ↗</a>
               <button class="btn-amber" style="padding: 5px 10px; font-size: 0.78rem;" onclick="autoDriftRetrain()">Auto-Retrain on Drift</button>
             </div>
+          </div>
+
+          <div class="controls-row" style="margin-top:0; margin-bottom:12px;">
+            <label class="switch-label">
+              <input type="checkbox" id="autoRetrainChk" onchange="toggleAutoRetrain(this.checked)" />
+              Scheduled auto-retrain
+            </label>
+            <span id="monitorStatus" class="card-sub">Checking monitor status...</span>
           </div>
 
           <div class="telemetry-grid" style="margin-top: 0;">
@@ -821,6 +898,103 @@
       el.classList.remove("pop");
       void el.offsetWidth;
       el.classList.add("pop");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function pct(value) {
+      return typeof value === "number" ? `${(value * 100).toFixed(2)}%` : "—";
+    }
+
+    async function loadExperiments() {
+      const body = document.getElementById("experimentsBody");
+      try {
+        const res = await fetch("/experiments");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not load experiments");
+
+        const policy = data.selection || {};
+        document.getElementById("selectionPolicy").textContent =
+          `rank: ${policy.primary_metric || "f1_macro"} → ${policy.tie_breaker || "accuracy"}`;
+
+        const runs = data.runs || [];
+        if (!runs.length) {
+          body.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No experiment checkpoints found yet. Run a retrain to create EXP-001..EXP-004.</td></tr>`;
+          document.getElementById("experimentMsg").textContent =
+            data.champion?.run_name ? `Current champion: ${data.champion.run_name}` : "";
+          return;
+        }
+
+        body.innerHTML = runs.map(run => {
+          const m = run.test_metrics || {};
+          const championBadge = run.is_champion ? `<span class="badge-champion">champion</span>` : "";
+          const action = run.is_champion
+            ? `<span class="card-sub">served</span>`
+            : `<button class="btn-emerald btn-mini" onclick="promoteExperiment('${escapeHtml(run.run_name)}')">Promote</button>`;
+          return `
+            <tr class="${run.is_champion ? "champion" : ""}">
+              <td><strong>${escapeHtml(run.run_name)}</strong> ${championBadge}</td>
+              <td>${pct(m.f1_macro)}</td>
+              <td>${pct(m.accuracy)}</td>
+              <td>${typeof m.inference_latency_ms === "number" ? m.inference_latency_ms.toFixed(3) + " ms" : "—"}</td>
+              <td>${run.num_classes ?? "—"}</td>
+              <td>${action}</td>
+            </tr>`;
+        }).join("");
+
+        const champ = data.champion;
+        document.getElementById("experimentMsg").textContent = champ?.run_name
+          ? `Current champion: ${champ.run_name} · F1 ${pct(champ.test_metrics?.f1_macro)} · ${champ.num_classes} classes`
+          : "No champion model loaded.";
+      } catch (err) {
+        body.innerHTML = `<tr><td colspan="6" style="color:var(--rose);">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function promoteExperiment(runName) {
+      const msg = document.getElementById("experimentMsg");
+      msg.textContent = `Promoting ${runName}...`;
+      const res = await fetch(`/pipeline/promote/${encodeURIComponent(runName)}`, { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        msg.textContent = `Promoted ${data.run_name} to champion (${data.num_classes} classes).`;
+        showToast(`Promoted ${data.run_name} to champion`);
+        await Promise.all([loadExperiments(), loadModelInfo()]);
+      } else {
+        msg.textContent = data.detail || "Promotion failed";
+        showToast(data.detail || "Promotion failed");
+      }
+    }
+
+    async function loadMonitoringStatus() {
+      try {
+        const res = await fetch("/monitoring/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        const dm = data.drift_monitor || {};
+        document.getElementById("autoRetrainChk").checked = !!dm.auto_retrain;
+        const last = dm.last_result?.status || "not checked yet";
+        const checks = dm.checks ?? 0;
+        const retrains = dm.retrains_triggered ?? 0;
+        const interval = dm.interval_seconds ? `${dm.interval_seconds}s` : "off";
+        document.getElementById("monitorStatus").textContent =
+          `scheduler ${interval} · checks ${checks} · retrains ${retrains} · last ${last}`;
+      } catch (_) {}
+    }
+
+    async function toggleAutoRetrain(enabled) {
+      const res = await fetch(`/monitoring/auto-retrain?enabled=${enabled ? "true" : "false"}`, { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`Scheduled auto-retrain ${data.auto_retrain ? "enabled" : "disabled"}`);
+        await loadMonitoringStatus();
+      } else {
+        showToast(data.detail || "Could not update auto-retrain");
+      }
     }
 
     function handleFeedError() {
@@ -995,6 +1169,8 @@
           document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
           await loadModelInfo();
           await loadClassesAndDataset();
+          await loadExperiments();
+          await loadMonitoringStatus();
         } else if (data.state === "failed") {
           document.getElementById("pipelineSummary").textContent = `Failed: ${data.error}`;
           document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
@@ -1076,6 +1252,7 @@
       }
 
       document.getElementById("monitorOutput").textContent = JSON.stringify({ metrics, drift }, null, 2);
+      await loadMonitoringStatus();
     }
 
     async function generateReport() {
@@ -1099,9 +1276,13 @@
 
     loadClassesAndDataset();
     loadModelInfo();
+    loadExperiments();
+    loadMonitoringStatus();
     pollPipeline();
     refreshMonitoring();
     setInterval(pollCameraStatus, 400);
+    setInterval(loadMonitoringStatus, 15000);
+    setInterval(loadExperiments, 30000);
   </script>
 </body>
 </html>

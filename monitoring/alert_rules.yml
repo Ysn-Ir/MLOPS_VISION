@@ -1,0 +1,78 @@
+groups:
+  - name: gestureops-serving
+    rules:
+      - alert: GestureOpsApiDown
+        expr: up{job="gestureops-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GestureOps API is not scrapeable"
+          description: "Prometheus has been unable to scrape the GestureOps API for 1 minute."
+
+      - alert: GestureOpsModelNotLoaded
+        expr: gestureops_model_loaded == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No GestureOps model is loaded"
+          description: "The API is up but no classifier checkpoint is loaded; /predict returns 503."
+
+      - alert: GestureOpsHighPredictLatency
+        expr: histogram_quantile(0.95, sum(rate(gestureops_predict_latency_ms_bucket[5m])) by (le)) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High GestureOps inference latency"
+          description: "p95 inference latency has exceeded 100 ms for 5 minutes."
+
+      - alert: GestureOpsPredictErrors
+        expr: increase(gestureops_predict_errors_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GestureOps inference errors are rising"
+          description: "More than 5 inference errors occurred in the last 5 minutes."
+
+  - name: gestureops-drift
+    rules:
+      - alert: GestureOpsFeatureDrift
+        expr: gestureops_drifted_features >= 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GestureOps feature drift detected"
+          description: "At least 5 landmark features shifted beyond the configured threshold."
+
+      - alert: GestureOpsLowConfidence
+        expr: gestureops_avg_confidence < 0.70 and gestureops_inference_events > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GestureOps confidence is degrading"
+          description: "Average confidence is below 70% across the latest inference events."
+
+  - name: gestureops-retraining
+    rules:
+      - alert: GestureOpsRetrainFailed
+        expr: increase(gestureops_retrain_runs_total{result="failed"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GestureOps retraining failed"
+          description: "An automated retraining run failed in the last 15 minutes."
+
+      - alert: GestureOpsRetrainStuck
+        expr: gestureops_retrain_in_progress == 1
+        for: 45m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GestureOps retraining is taking too long"
+          description: "A retraining run has been in progress for more than 45 minutes."

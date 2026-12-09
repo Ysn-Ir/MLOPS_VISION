@@ -124,10 +124,6 @@ class CameraStreamService:
                 sid = self._recording_session_id
 
             out_path = raw_dir / f"{sid}.csv"
-            if not out_path.exists():
-                with open(out_path, "w", newline="", encoding="utf-8") as f:
-                    csv.writer(f).writerow(build_header())
-
             self._recording_session_id = sid
             self._recording_path = out_path
             self._recording_label = label
@@ -223,8 +219,12 @@ class CameraStreamService:
 
                         if rec_active and rec_path is not None and rec_sid is not None:
                             flat = det.landmarks.reshape(-1).tolist()
+                            write_header = not rec_path.exists() or rec_path.stat().st_size == 0
                             with open(rec_path, "a", newline="", encoding="utf-8") as f:
-                                csv.writer(f).writerow([*flat, rec_label, rec_sid])
+                                writer = csv.writer(f)
+                                if write_header:
+                                    writer.writerow(build_header())
+                                writer.writerow([*flat, rec_label, rec_sid])
                             with self._lock:
                                 self._recorded_count += 1
 
