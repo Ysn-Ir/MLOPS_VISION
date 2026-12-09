@@ -43,16 +43,20 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # diskcache is a transitive dependency of dvc-data with no fixed release
+      # for PYSEC-2026-2447 (5.6.3 is the latest). It is only used by DVC's
+      # local cache, never by the inference container path, so ignore it here
+      # instead of failing every build until upstream ships a fix.
       - name: Audit Python dependencies
         uses: pypa/gh-action-pip-audit@v1.1.0
         with:
           inputs: requirements.txt
           summary: true
+          ignore-vulns: PYSEC-2026-2447
 
   docker:
     runs-on: ubuntu-latest
