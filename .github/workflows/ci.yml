@@ -75,6 +75,9 @@ jobs:
       - name: Generate deterministic smoke-test checkpoint inside the image
         run: |
           mkdir -p artifacts
+          # The image runs as the non-root appuser (UID 1000); the GitHub mount
+          # is owned by the runner user, so make it writable for the container.
+          chmod 777 artifacts
           docker run --rm \
             -v "$PWD/artifacts:/app/artifacts" \
             gestureops-api:ci \
