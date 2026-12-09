@@ -128,7 +128,12 @@ class CameraStreamService:
             self._recording_path = out_path
             self._recording_label = label
             self._recording = True
-            return self.get_status()
+            is_running = self._running
+
+        if not is_running:
+            self.start()
+
+        return self.get_status()
 
     def stop_recording(self) -> Dict[str, Any]:
         """Pause recording while keeping the camera stream active."""

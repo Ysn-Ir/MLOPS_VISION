@@ -878,6 +878,9 @@
     let classMap = {};
     let lastGesture = "NO_HAND";
     let lastAction = "None";
+    let camPollTimer = null;
+    let pipelinePollTimer = null;
+    let cameraActive = false;
 
     function showToast(text) {
       const stack = document.getElementById("toastStack");
@@ -1065,17 +1068,25 @@
       img.style.display = "block";
       document.getElementById("videoPlaceholder").style.display = "none";
       document.getElementById("videoStage").classList.add("is-live");
+      cameraActive = true;
+      scheduleCameraPoll(300);
       showToast(`Started camera index ${idx}`);
     }
 
     async function stopCamera() {
+      cameraActive = false;
+      clearTimeout(camPollTimer);
       await fetch("/camera/stop", { method: "POST" });
       document.getElementById("videoFeed").src = "";
       handleFeedError();
+      await pollCameraStatus();
       showToast("Camera stopped");
     }
 
     async function startRecording() {
+      if (!cameraActive) {
+        await startCamera();
+      }
       const label = parseInt(document.getElementById("classSelect").value, 10);
       const newSession = document.getElementById("newSessionChk").checked;
       const res = await fetch("/collect/start", {
@@ -1086,6 +1097,8 @@
       const data = await res.json();
       document.getElementById("newSessionChk").checked = false;
       if (res.ok) {
+        cameraActive = true;
+        scheduleCameraPoll(400);
         const msg = `Recording ${classMap[label] || label} to ${data.recording_session_id}`;
         document.getElementById("classMsg").textContent = msg;
         showToast(msg);
@@ -1144,10 +1157,12 @@
       document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
       updateStepper(data.state);
       showToast("Automated MLOps retrain started");
-      setTimeout(pollPipeline, 1200);
+      clearTimeout(pipelinePollTimer);
+      pipelinePollTimer = setTimeout(pollPipeline, 1200);
     }
 
     async function pollPipeline() {
+      clearTimeout(pipelinePollTimer);
       const res = await fetch("/pipeline/status");
       const data = await res.json();
       const btn = document.getElementById("retrainBtn");
@@ -1158,7 +1173,7 @@
         btn.disabled = true;
         document.getElementById("pipelineSummary").textContent = "Training EXP-001..004 & logging to MLflow...";
         document.getElementById("pipelineOutput").textContent = JSON.stringify(data, null, 2);
-        setTimeout(pollPipeline, 1500);
+        pipelinePollTimer = setTimeout(pollPipeline, 2000);
       } else {
         btn.disabled = false;
         if (data.state === "completed" && data.last_result) {
@@ -1189,10 +1204,12 @@
       const recOv = document.getElementById("recOverlay");
 
       if (st.running) {
+        cameraActive = true;
         camDot.className = st.recording ? "dot rose" : "dot";
         camText.textContent = st.recording ? `Recording Cam ${st.camera_index}` : `Live Cam ${st.camera_index}`;
         stage.classList.add("is-live");
       } else {
+        cameraActive = false;
         camDot.className = "dot amber";
         camText.textContent = "Camera Idle";
         stage.classList.remove("is-live");
@@ -1274,13 +1291,21 @@
       if (data.triggered) setTimeout(pollPipeline, 1200);
     }
 
+    function scheduleCameraPoll(delayMs = 700) {
+      clearTimeout(camPollTimer);
+      if (!cameraActive) return;
+      camPollTimer = setTimeout(cameraPollLoop, delayMs);
+    }
+
     async function cameraPollLoop() {
       try {
         await pollCameraStatus();
       } catch (_) {
         // Ignore transient network delays while retrain runs
       } finally {
-        setTimeout(cameraPollLoop, 400);
+        if (cameraActive) {
+          scheduleCameraPoll(700);
+        }
       }
     }
 
@@ -1290,9 +1315,9 @@
     loadMonitoringStatus();
     pollPipeline();
     refreshMonitoring();
-    cameraPollLoop();
-    setInterval(loadMonitoringStatus, 15000);
-    setInterval(loadExperiments, 30000);
+    pollCameraStatus().then(() => { if (cameraActive) scheduleCameraPoll(700); });
+    setInterval(loadMonitoringStatus, 30000);
+    setInterval(loadExperiments, 60000);
   </script>
 </body>
 </html>
