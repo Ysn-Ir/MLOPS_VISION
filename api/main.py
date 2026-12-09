@@ -50,6 +50,7 @@ def create_app(
     prm_path = Path(params_path)
     model_path = os.getenv("GESTUREOPS_MODEL_PATH", "artifacts/best_model.pt")
     log_path = os.getenv("GESTUREOPS_INFERENCE_LOG", "artifacts/inference_log.csv")
+    tracking_uri = os.getenv("GESTUREOPS_TRACKING_URI", "sqlite:///mlflow.db")
 
     inference_service = service or GestureInferenceService(
         model_path=model_path,
@@ -63,6 +64,7 @@ def create_app(
         config_path=cfg_path,
         params_path=prm_path,
         on_model_promoted=lambda promoted_path: inference_service.load(promoted_path),
+        tracking_uri=tracking_uri,
     )
 
     @asynccontextmanager

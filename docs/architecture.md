@@ -102,3 +102,66 @@ Triggering `POST /pipeline/retrain` (or clicking **Run Automated Retrain** in Ge
 | `POST /pipeline/retrain-if-drifted` | Trigger retraining automatically when drift or confidence thresholds fail |
 | `GET /monitoring/drift` | Feature mean-shift & confidence drift summary |
 | `POST /monitoring/report` / `GET /monitoring/report` | Generate and view the Evidently HTML `DataDriftPreset` report |
+
+---
+
+## 8. Deployment, Reproducibility & CI/CD
+
+### 8.1 Docker Compose stack
+
+`docker compose up --build` starts two services:
+
+| Service | Image | Purpose |
+|---|---|---|
+| `api` | built from `Dockerfile` | FastAPI Studio, `/predict`, `/collect/*`, `/pipeline/*`, monitoring |
+| `mlflow` | `ghcr.io/mlflow/mlflow:v3.18.0` | Tracking server + model registry with proxied artifacts |
+
+The API image intentionally includes the **full lifecycle**, not just inference: PyTorch (CPU),
+scikit-learn, MLflow, matplotlib, and Evidently. That means `POST /pipeline/retrain` can validate,
+preprocess, train `EXP-001..004`, register the champion, and hot-reload **inside the container**.
+
+Because data is versioned with DVC rather than Git, Compose mounts:
+
+- `./data:/app/data` — raw session CSVs and processed splits (read/write for preprocessing)
+- `./artifacts:/app/artifacts` — `best_model.pt`, inference logs, drift report (read/write)
+
+`GESTUREOPS_TRACKING_URI=http://mlflow:5000` routes container retraining runs to the Compose MLflow
+server. When the variable is unset (host CLI usage), it falls back to `sqlite:///mlflow.db`.
+
+> Webcam access is host-only. The container serves `/predict`, retraining, and monitoring; use the
+> local `uvicorn` workflow for `/video_feed` and `/collect/*` unless you pass a device into Docker.
+
+### 8.2 DVC pipeline
+
+`dvc.yaml` defines three stages with explicit dependencies and parameters:
+
+```text
+data/raw + validate.py            -> validate
+data/raw + preprocess.py + params -> preprocess -> data/processed/*.csv + metadata
+processed splits + train.py       -> train      -> artifacts/best_model.pt
+```
+
+`dvc repro` reruns only the stages whose dependencies or `params.yaml` values changed, and
+`dvc push` publishes the versioned data to the configured remote.
+
+### 8.3 CI/CD (`.github/workflows/ci.yml`)
+
+Every push/PR to `main`/`master` runs two jobs:
+
+1. **test** — installs the full requirements set on Ubuntu, then runs `pytest -v`.
+2. **docker** — builds the production image and smoke-tests `from api.main import app`.
+
+A newly trained model is never promoted implicitly: the promotion gate in `retrain.py` must pass
+(macro-F1 within 0.005 of the champion, or ≥ 0.70 when the class set expands) before the checkpoint
+and MLflow `champion` alias are updated.
+
+### 8.4 Drift-triggered retraining
+
+`POST /pipeline/retrain-if-drifted` bridges monitoring and automation:
+
+1. Compare `artifacts/inference_log.csv` against `data/processed/train.csv`.
+2. Compute mean shift per feature plus average confidence.
+3. Trigger the retraining pipeline when `drifted_feature_count` or confidence crosses the configured thresholds.
+
+This closes the loop: **collect → validate → train → evaluate → register → deploy → monitor → retrain**.
+

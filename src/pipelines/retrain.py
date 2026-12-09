@@ -188,10 +188,12 @@ class PipelineManager:
         config_path: str | Path = "configs/config.yaml",
         params_path: str | Path = "params.yaml",
         on_model_promoted: Optional[Callable[[Path], None]] = None,
+        tracking_uri: str = "sqlite:///mlflow.db",
     ) -> None:
         self.config_path = Path(config_path)
         self.params_path = Path(params_path)
         self.on_model_promoted = on_model_promoted
+        self.tracking_uri = tracking_uri
         self._lock = threading.Lock()
         self._status: Dict[str, Any] = {
             "state": "idle",
@@ -227,6 +229,7 @@ class PipelineManager:
             result = run_retrain_pipeline(
                 config_path=self.config_path,
                 params_path=self.params_path,
+                tracking_uri=self.tracking_uri,
                 on_model_promoted=self.on_model_promoted,
             )
             with self._lock:
@@ -244,9 +247,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run automated GestureOps retrain pipeline.")
     parser.add_argument("--config", default="configs/config.yaml")
     parser.add_argument("--params", default="params.yaml")
+    parser.add_argument("--tracking-uri", default="sqlite:///mlflow.db")
     args = parser.parse_args()
 
-    result = run_retrain_pipeline(config_path=args.config, params_path=args.params)
+    result = run_retrain_pipeline(
+        config_path=args.config,
+        params_path=args.params,
+        tracking_uri=args.tracking_uri,
+    )
     print(result)
 
 

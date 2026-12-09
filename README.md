@@ -137,6 +137,7 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db
 # Run all unit and integration tests
 python -m pytest -v
 
-# Run containerized API + MLflow stack
+# Run containerized API + MLflow stack (full lifecycle: inference + retraining)
+# Webcam streaming itself stays host-side; use the local uvicorn workflow for /video_feed.
 docker compose up --build
 ```

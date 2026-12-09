@@ -8,8 +8,16 @@ services:
       - "8000:8000"
     environment:
       - GESTUREOPS_MODEL_PATH=/app/artifacts/best_model.pt
+      - GESTUREOPS_INFERENCE_LOG=/app/artifacts/inference_log.csv
+      # Log retraining runs to the MLflow server below (falls back to local sqlite when unset)
+      - GESTUREOPS_TRACKING_URI=http://mlflow:5000
     volumes:
-      - ./artifacts:/app/artifacts:ro
+      # Data is DVC-versioned, so mount it instead of baking it into the image.
+      - ./data:/app/data
+      # Read/write: automated retraining writes a new best_model.pt and inference logs.
+      - ./artifacts:/app/artifacts
+    depends_on:
+      - mlflow
     restart: unless-stopped
 
   mlflow:
@@ -20,7 +28,8 @@ services:
     command: >
       mlflow server
       --backend-store-uri sqlite:////mlflow/mlflow.db
-      --default-artifact-root /mlflow/artifacts
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
       --host 0.0.0.0
       --port 5000
     volumes:
