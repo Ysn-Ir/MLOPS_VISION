@@ -1274,13 +1274,23 @@
       if (data.triggered) setTimeout(pollPipeline, 1200);
     }
 
+    async function cameraPollLoop() {
+      try {
+        await pollCameraStatus();
+      } catch (_) {
+        // Ignore transient network delays while retrain runs
+      } finally {
+        setTimeout(cameraPollLoop, 400);
+      }
+    }
+
     loadClassesAndDataset();
     loadModelInfo();
     loadExperiments();
     loadMonitoringStatus();
     pollPipeline();
     refreshMonitoring();
-    setInterval(pollCameraStatus, 400);
+    cameraPollLoop();
     setInterval(loadMonitoringStatus, 15000);
     setInterval(loadExperiments, 30000);
   </script>

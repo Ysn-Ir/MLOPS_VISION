@@ -243,13 +243,39 @@ class PipelineManager:
         return True
 
     def _run_worker(self) -> None:
+        result_file: Optional[Path] = None
         try:
-            result = run_retrain_pipeline(
-                config_path=self.config_path,
-                params_path=self.params_path,
-                tracking_uri=self.tracking_uri,
-                on_model_promoted=self.on_model_promoted,
-            )
+            with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
+                result_file = Path(tmp.name)
+
+            cmd = [
+                sys.executable,
+                "-m",
+                "src.pipelines.retrain",
+                "--config",
+                str(self.config_path),
+                "--params",
+                str(self.params_path),
+                "--tracking-uri",
+                str(self.tracking_uri),
+                "--json-out",
+                str(result_file),
+            ]
+            # Run training in a separate OS process so PyTorch/MLflow never block the camera GIL.
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode != 0:
+                err_msg = (proc.stderr or proc.stdout or f"Exit code {proc.returncode}").strip()
+                raise RuntimeError(err_msg[-1000:])
+
+            result = json.loads(result_file.read_text(encoding="utf-8"))
+
+            if result.get("promoted") and self.on_model_promoted is not None:
+                with open(self.config_path, "r", encoding="utf-8") as f:
+                    cfg = yaml.safe_load(f)
+                best_dst = Path(cfg["paths"]["artifacts_dir"]) / "best_model.pt"
+                if best_dst.exists():
+                    self.on_model_promoted(best_dst)
+
             with self._lock:
                 self._status["state"] = "completed"
                 self._status["finished_at"] = datetime.now(timezone.utc).isoformat()
@@ -260,6 +286,8 @@ class PipelineManager:
                 self._status["finished_at"] = datetime.now(timezone.utc).isoformat()
                 self._status["error"] = str(exc)
         finally:
+            if result_file is not None:
+                result_file.unlink(missing_ok=True)
             self._notify_status_change()
 
 
@@ -268,6 +296,7 @@ def main() -> None:
     parser.add_argument("--config", default="configs/config.yaml")
     parser.add_argument("--params", default="params.yaml")
     parser.add_argument("--tracking-uri", default="sqlite:///mlflow.db")
+    parser.add_argument("--json-out", default=None, help="Optional path to write JSON result")
     args = parser.parse_args()
 
     result = run_retrain_pipeline(
@@ -275,6 +304,8 @@ def main() -> None:
         params_path=args.params,
         tracking_uri=args.tracking_uri,
     )
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(result), encoding="utf-8")
     print(result)
 
 
