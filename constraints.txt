@@ -1,23 +1,23 @@
 # Pinned dependency constraints for reproducible installs.
 # PyTorch is installed separately from the CPU index in CI/Docker, so it is not
 # pinned here (the CPU wheel carries a +cpu local version).
-opencv-python==4.13.0.92
+opencv-python==5.1.0.95
 mediapipe==1.3.0
-numpy==2.4.6
-pandas==2.2.3
-scikit-learn==1.6.1
-datasets==4.8.4
-fsspec==2025.3.2
-pyarrow==23.0.1
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+datasets==5.2.0
+fsspec==2026.9.0
+pyarrow==26.0.1
 mlflow==3.18.0
 dvc==3.67.1
 evidently==0.7.23
-pyyaml==6.0.2
-fastapi==0.139.0
-uvicorn==0.35.0
-pydantic==2.13.4
+pyyaml==6.0.4
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
 requests==2.34.2
-matplotlib==3.10.6
-pytest==8.4.2
-httpx==0.28.1
+matplotlib==3.11.2
+pytest==9.2.0
+httpx==0.29.0
 prometheus-client==0.26.0
