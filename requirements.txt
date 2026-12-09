@@ -5,7 +5,8 @@ mediapipe>=0.10.14
 # Deep Learning & Data
 torch>=2.2.0
 numpy>=1.26.0
-pandas>=2.2.0
+# Evidently 0.7.x relies on pandas 2.x internals (infer_dtype_from_object), so cap at 2.x.
+pandas>=2.2.0,<3.0
 scikit-learn>=1.4.0
 datasets>=3.0.0
 fsspec>=2024.2.0
@@ -14,7 +15,7 @@ pyarrow>=15.0.0
 # MLOps & Monitoring
 mlflow>=2.12.0
 dvc>=3.50.0
-evidently>=0.7.0
+evidently>=0.7.0,<0.8.0
 pyyaml>=6.0.1
 
 # Serving

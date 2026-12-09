@@ -88,7 +88,9 @@ def generate_evidently_report(
         from evidently.presets import DataDriftPreset
     except ImportError as exc:
         raise ImportError(
-            "Evidently is not installed. Run `pip install evidently` to generate HTML drift reports."
+            "Evidently could not be imported. Install a compatible pair, e.g. "
+            "`pip install 'pandas>=2.2,<3' 'evidently>=0.7,<0.8'` "
+            f"(original error: {exc})"
         ) from exc
 
     # Skip wrist origin (x0, y0, z0) since translation normalization sets them identically to 0.0.

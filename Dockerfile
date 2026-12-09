@@ -18,8 +18,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 # Serving + the full automated lifecycle (retraining, MLflow registry, Evidently reports).
 RUN pip install --no-cache-dir \
-    fastapi "uvicorn[standard]" pydantic numpy pandas pyyaml \
-    scikit-learn mlflow matplotlib evidently
+    fastapi "uvicorn[standard]" pydantic numpy "pandas>=2.2.0,<3.0" pyyaml \
+    scikit-learn mlflow matplotlib "evidently>=0.7.0,<0.8.0"
 
 COPY api/ ./api/
 COPY src/ ./src/
